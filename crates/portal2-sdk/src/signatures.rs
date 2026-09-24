@@ -1,11 +1,5 @@
-//! Byte signatures for functions the engine does not expose through a vtable.
-//!
-//! Scraped from the **Windows** build of Portal 2 and only valid there - the
-//! native Linux build is a different compiler's output entirely. Its equivalent
-//! will not be a second set of patterns, though: Valve's Linux modules keep their
-//! mangled symbols, so functions can be resolved with `dlsym` instead of scanned.
+//! Windows byte signatures (Linux modules keep mangled symbols, so dlsym will replace these)
 
-// Signatures for IVEngineClient
 pub mod iv_engine_client {
     pub const SERVER_CMD_PATTERN: &[u8] = b"\x55\x8B\xEC\x8B\x45\x08\x81\xEC\x08\x06\x00\x00\x50\x68\x2C\x57\x47\x0B\x8D\x8D\x00\xFF\xFF\xFF\x68\xFF\x00\x00\x00\x51\xE8\x4D\x10\x20\x00\x83\xC4\x10\x8D\x8D\xF8\xF9\xFF\xFF\xE8\x4F\xF1\x1F\x00\x6A\x00\x8D\x95\x00\xFF\xFF\xFF\x52\x8D\x8D\xF8\xF9\xFF\xFF";
     pub const SERVER_CMD_MASK: &str = "xxxxx?xx????xx????xx????x????xx????xx?xx????x????x?xx????xxx????";
@@ -53,14 +47,12 @@ pub mod iv_engine_client {
     pub const KEY_LOOKUP_BINDING_MASK: &str = "xxxxx?x?x?x?xx????xx?x";
 }
 
-// Signatures for ICvar
 pub mod icvar {
     pub const FIND_VAR_PATTERN: &[u8] = b"\x55\x8B\xEC\x8B\x01\x8B\x55\x08\x8B\x40\x34\x56\x52\xFF\xD0\x8B\xF0\x85\xF6\x75\x05\x5E\x5D";
     pub const FIND_VAR_MASK: &str = "xxxxxxx?xx?xxxxxxxxx?xx";
 
 }
 
-// Signatures for IInputStackSystem
 pub mod iinput_stack_system {
     pub const PUSH_INPUT_CONTEXT_PATTERN: &[u8] = b"\x53\x56\x57\x6A\x08\x8B\xD9\xE8\x14\x3A\x00\x00\x8B\xF8\x66\xC7\x47\x04\x01\x01\xC6\x47\x06\x00\x8B\x0D\x68\x79\xC5\x0B\x8B\x01\x8B\x90\xA8\x00\x00\x00\x83\xC4\x04\x6A\x01\xFF\xD2\x89\x07\x8B\x43\x10\x3B\x43\x08\x7C\x0A\x6A\x01\x8D\x4B\x04\xE8\xEF\x08\x00\x00\xFF\x43\x10\x8B\x43\x04\x8B\x4B\x10\x89\x43\x14\x8D\x44\x88\xFC\x85\xC0\x74\x02\x89\x38\x8B\xCB\xE8\x22\xFE\xFF\xFF\x8B\xC7";
     pub const PUSH_INPUT_CONTEXT_MASK: &str = "xxxx?xxx????xxxxx???xx??xx????xxxx????xx?x?xxxxxx?xx?x?x?xx?x????xx?xx?xx?xx?xxx?xxx?xxxxx????xx";

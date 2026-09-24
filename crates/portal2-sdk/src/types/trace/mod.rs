@@ -41,7 +41,7 @@ pub use masks::*;
 
 use std::ffi::{c_char, c_int, c_void};
 use super::{Vector, CBaseEntity};
-use crate::platform::abi::{vfn, vfn_impl};
+use crate::platform::abi::{vfn, vfn_impl, VTable};
 
 #[repr(C, align(16))]
 #[derive(Debug, Default, Clone, Copy)]
@@ -243,7 +243,6 @@ pub enum TraceTypeT {
     EverythingFilterProps,
 }
 
-// ITraceFilter VTable bridge
 #[repr(C)]
 pub struct ITraceFilterVTable {
     pub should_hit_entity: vfn!((this: *mut c_void, entity: *mut c_void, mask: c_int) -> bool),
@@ -255,10 +254,11 @@ pub struct TraceFilter {
     pub skip: *mut c_void,
 }
 
-static TRACE_FILTER_VTABLE: ITraceFilterVTable = ITraceFilterVTable {
+// No dtor so slots match on both platforms, VTable just prepends the Itanium header
+static TRACE_FILTER_VTABLE: VTable<ITraceFilterVTable> = VTable::new(ITraceFilterVTable {
     should_hit_entity: trace_filter_should_hit_entity,
     get_trace_type: trace_filter_get_trace_type,
-};
+});
 
 vfn_impl! {
     fn trace_filter_should_hit_entity(_this: *mut c_void, entity: *mut c_void, _mask: c_int) -> bool {
@@ -274,7 +274,7 @@ vfn_impl! {
 impl TraceFilter {
     pub fn new(skip_entity: Option<&CBaseEntity>) -> Self {
         Self {
-            vtable: &TRACE_FILTER_VTABLE,
+            vtable: TRACE_FILTER_VTABLE.vptr(),
             skip: skip_entity.map_or(std::ptr::null_mut(), |e| e as *const _ as *mut c_void),
         }
     }

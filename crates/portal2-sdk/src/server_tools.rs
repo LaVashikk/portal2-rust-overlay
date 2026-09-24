@@ -6,10 +6,6 @@ use std::ptr;
 use crate::types::{CBaseEntity, CEntityRespawnInfo, IClientEntity, IServerEntity, QAngle, Vector};
 use crate::platform::abi::vfn;
 
-// ==========================================================================
-// Raw FFI Function Pointer Types
-// ==========================================================================
-
 type FnGetIServerEntity = vfn!((this: *mut c_void, p_client_entity: *const IClientEntity) -> *mut IServerEntity);
 type FnSnapPlayerToPosition = vfn!((this: *mut c_void, org: *const Vector, ang: *const QAngle, p_client_player: *const IClientEntity) -> bool);
 type FnGetPlayerPosition = vfn!((this: *mut c_void, org: *mut Vector, ang: *mut QAngle, p_client_player: *const IClientEntity) -> bool);
@@ -36,16 +32,11 @@ type FnAddOriginToPVS = vfn!((this: *mut c_void, org: *const Vector));
 type FnMoveEngineViewTo = vfn!((this: *mut c_void, v_pos: *const Vector, v_angles: *const QAngle));
 type FnRemoveEntity = vfn!((this: *mut c_void, n_hammer_id: c_int));
 
-// ==========================================================================
-// Interface Structure
-// ==========================================================================
-
 /// Interface from the engine to tools for manipulating entities.
-/// Provides safe abstractions to access underlying engine features.
+/// Provides safe abstractions to access underlying engine features
 pub struct IServerTools {
     pub(crate) this: *mut c_void,
 
-    // VTable index 0-5
     pub(crate) get_iserver_entity: FnGetIServerEntity,
     pub(crate) snap_player_to_position: FnSnapPlayerToPosition,
     pub(crate) get_player_position: FnGetPlayerPosition,
@@ -53,33 +44,25 @@ pub struct IServerTools {
     pub(crate) get_player_fov: FnGetPlayerFOV,
     pub(crate) is_in_no_clip_mode: FnIsInNoClipMode,
 
-    // VTable index 6-8
     pub(crate) first_entity: FnFirstEntity,
     pub(crate) next_entity: FnNextEntity,
     pub(crate) find_entity_by_hammer_id: FnFindEntityByHammerID,
 
-    // VTable index 9-12
     pub(crate) get_key_value: FnGetKeyValue,
     pub(crate) set_key_value_str: FnSetKeyValueStr,
     pub(crate) set_key_value_flt: FnSetKeyValueFlt,
     pub(crate) set_key_value_vec: FnSetKeyValueVec,
 
-    // VTable index 13-16
     pub(crate) create_entity_by_name: FnCreateEntityByName,
     pub(crate) dispatch_spawn: FnDispatchSpawn,
     pub(crate) destroy_entity_by_hammer_id: FnDestroyEntityByHammerId,
     pub(crate) respawn_entities_with_edits: FnRespawnEntitiesWithEdits,
 
-    // VTable index 17-20
     pub(crate) reload_particle_defintions: FnReloadParticleDefintions,
     pub(crate) add_origin_to_pvs: FnAddOriginToPVS,
     pub(crate) move_engine_view_to: FnMoveEngineViewTo,
     pub(crate) remove_entity: FnRemoveEntity,
 }
-
-// ==========================================================================
-// Safe Rust Abstractions
-// ==========================================================================
 
 impl IServerTools {
     /// Retrieves the server-side entity interface associated with a given client entity.

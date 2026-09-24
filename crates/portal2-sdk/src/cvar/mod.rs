@@ -239,7 +239,6 @@ impl CCommand {
     }
 }
 
-// Opaque type for the `this` pointer.
 #[repr(C)] pub(crate) struct RawICvar { _private: [u8; 0] }
 
 /// Represents an instance of the `ICvar` interface (the central console subsystem in Portal 2).

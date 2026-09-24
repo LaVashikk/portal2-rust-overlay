@@ -5,7 +5,6 @@ use crate::types::ModelT;
 use super::types::{PlayerInfo, QAngle};
 use crate::platform::abi::vfn;
 
-// Opaque type for the `this` pointer.
 #[repr(C)] pub(crate) struct RawIVEngineClient { _private: [u8; 0] }
 
 type FnGetScreenSize = vfn!((this: *const IVEngineClient, w: *mut c_int, h: *mut c_int));
@@ -58,12 +57,6 @@ pub struct IVEngineClient {
     pub(crate) key_lookup_binding: FnKeyLookupBinding,
 }
 
-/// This implementation provides safe, idiomatic Rust methods to interact with the game's engine client interface.
-/// All unsafe Foreign Function Interface (FFI) calls are wrapped within these methods.
-///
-/// SAFETY: The `this` pointer is guaranteed to be valid for the lifetime of `IVEngineClient`.
-/// The `c_str` pointer is valid as it's derived from a CString that lives until the end of this function.
-/// The external function is a valid game function found via signature scanning.
 impl IVEngineClient {
     /// Sends a command to the server.
     pub fn server_cmd(&self, cmd: &str, reliable: bool) {
@@ -92,11 +85,9 @@ impl IVEngineClient {
         unsafe { (self.get_last_time_stamp)(self.this) }
     }
 
-    /// Returns the player's current view angles.
+    /// Returns the player's current view angles
     pub fn get_view_angles(&self) -> QAngle {
         let mut angles = QAngle::default();
-        // SAFETY: `this` is a valid pointer. The engine function will write
-        // the current view angles into the `angles` struct we provide.
         unsafe { (self.get_view_angles)(self.this, &mut angles) };
         angles
     }
@@ -148,46 +139,41 @@ impl IVEngineClient {
         }
     }
 
-    /// Executes a client command without restrictions.
+    /// Executes a client command without restrictions
     pub fn execute_client_cmd_unrestricted(&self, cmd: &str) {
         if let Ok(c_str) = CString::new(cmd) {
-            // SAFETY: `this` is valid, c_str is valid for this scope.
             unsafe { (self.execute_client_cmd_unrestricted)(self.this, c_str.as_ptr()) };
         }
     }
 
-    /// Returns `true` if the game is in singleplayer mode.
+    /// Returns `true` if the game is in singleplayer mode
     pub fn is_singlplayer(&self) -> bool {
         unsafe { (self.is_singlplayer)(self.this) }
     }
 
-    /// Returns `true` if the game is currently showing a loading screen.
+    /// Returns `true` if the game is currently showing a loading screen
     pub fn is_loading_map(&self) -> bool {
         unsafe { (self.is_drawing_loading_image)(self.this) }
     }
 
-    /// Returns `true` if the console is visible.
+    /// Returns `true` if the console is visible
     pub fn con_is_visible(&self) -> bool {
-        // SAFETY: `this` is guaranteed to be a valid pointer.
         unsafe { (self.con_is_visible)(self.this as *const _) }
     }
 
-    /// Returns the entity index of the local player.
+    /// Returns the entity index of the local player
     pub fn get_local_player(&self) -> i32 {
-        // SAFETY: `this` is guaranteed to be a valid pointer.
         unsafe { (self.get_local_player)(self.this as *const _) as i32 }
     }
 
     /// Loads a model by its name.
-    /// Returns a pointer to the model if successful, otherwise `None`.
+    /// Returns a pointer to the model if successful, otherwise `None`
     pub fn load_model(&self, name: &str, is_prop: bool) -> Option<*const ModelT> {
         let c_str = match CString::new(name) {
             Ok(s) => s,
-            Err(_) => return None, // Return None if the string contains a null byte
+            Err(_) => return None,
         };
 
-        // SAFETY: `this` is a valid pointer.
-        // `c_str` is a valid, null-terminated C-style string.
         let model_ptr = unsafe { (self.load_model)(self.this as *const _, c_str.as_ptr(), is_prop) };
 
         if model_ptr.is_null() {
@@ -198,15 +184,13 @@ impl IVEngineClient {
     }
 
     /// Looks up the key binding for a given command.
-    /// Returns the key name if found, otherwise an empty string.
+    /// Returns the key name if found, otherwise an empty string
     pub fn key_lookup_binding(&self, binding: &str) -> String {
         let c_str = match CString::new(binding) {
             Ok(s) => s,
-            Err(_) => return String::new(), // Return an empty string if there's a null byte
+            Err(_) => return String::new(),
         };
 
-        // SAFETY: `this` is a valid pointer.
-        // `c_str` is a valid, null-terminated C-style string.
         let result_ptr = unsafe { (self.key_lookup_binding)(self.this as *const _, c_str.as_ptr()) };
 
         if result_ptr.is_null() {
@@ -219,21 +203,18 @@ impl IVEngineClient {
     }
 
     /// Gets the screen dimensions.
-    /// Returns a tuple of (width, height).
+    /// Returns a tuple of (width, height)
     pub fn get_screen_size(&self) -> (i32, i32) {
         let mut width: c_int = 0;
         let mut height: c_int = 0;
 
-        // SAFETY: `this` is a valid pointer.
-        // `&mut width` and `&mut height` are valid pointers to `c_int`.
         unsafe { (self.get_screen_size)(self.this as *const _, &mut width, &mut height) };
 
         (width as i32, height as i32)
     }
 
-    /// Gets the player's entity index for a given user ID.
+    /// Gets the player's entity index for a given user ID
     pub fn get_player_for_user_id(&self, user_id: i32) -> i32 {
-        // SAFETY: `this` is guaranteed to be a valid pointer.
         unsafe { (self.get_player_for_user_id)(self.this as *const _, user_id as c_int) as i32 }
     }
 }

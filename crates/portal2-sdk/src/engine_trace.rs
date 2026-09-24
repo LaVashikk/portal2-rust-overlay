@@ -2,7 +2,6 @@ use std::ffi::{c_int, c_void};
 use crate::types::{Ray_t, Trace_t, TraceFilter, Vector, ICollideable, MaskFlags, CBaseEntity};
 use crate::platform::abi::vfn;
 
-// Opaque type for the `this` pointer.
 #[repr(C)] pub(crate) struct RawIEngineTrace { _private: [u8; 0] }
 
 type FnGetPointContents = vfn!((this: *mut RawIEngineTrace, abs_pos: *const Vector, mask: c_int, entity: *mut *mut c_void) -> c_int);

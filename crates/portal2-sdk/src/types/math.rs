@@ -14,7 +14,6 @@ impl fmt::Display for Vector {
     }
 }
 
-/// Overload for the + operator (Vector + Vector).
 impl Add for Vector {
     type Output = Self;
 
@@ -27,7 +26,6 @@ impl Add for Vector {
     }
 }
 
-/// Overload for the - operator (Vector - Vector).
 impl Sub for Vector {
     type Output = Self;
 
@@ -40,7 +38,6 @@ impl Sub for Vector {
     }
 }
 
-/// Overload for the * operator (Vector * f32 scale).
 impl Mul<f32> for Vector {
     type Output = Self;
 

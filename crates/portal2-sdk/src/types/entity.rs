@@ -1,6 +1,6 @@
 use std::ffi::{CStr, c_char, c_int};
 use super::{Vector, QAngle, SendTable};
-use crate::platform::abi::vfn;
+use crate::platform::abi::{vfn, DTOR_SHIFT};
 
 /// A unique identifier for a networkable entity. It combines an entity index
 /// with a serial number to prevent stale handles from referring to new entities
@@ -26,9 +26,6 @@ impl ServerClass {
     }
 }
 
-// ==========================================================================
-// IServerNetworkable
-// ==========================================================================
 #[repr(C)] pub struct IServerNetworkable { _private: [u8; 0] }
 
 // uuuuuuuuuuuugh... im so lazy. so sorry
@@ -43,6 +40,7 @@ impl IServerNetworkable {
     // VTable index 7: GetBaseEntity
     // VTable index 8: GetPVSInfo
     // VTable index 9: ~IServerNetworkable
+    // Dtor is last here, so NO DTOR_SHIFT unlike IServerEntity below
 
     /// Returns the ServerClass associated with this entity.
     pub fn get_server_class<'a>(&self) -> Option<&'a mut ServerClass> {
@@ -79,7 +77,7 @@ impl IServerNetworkable {
 #[repr(C)] pub struct IServerEntity { _private: [u8; 0] }
 
 impl IServerEntity {
-    // VTable structure based on inheritance:
+    // MSVC indices; leading dtor shifts everything by DTOR_SHIFT on Linux:
     // IHandleEntity:
     //   0: ~IHandleEntity
     //   1: SetRefEHandle
@@ -98,7 +96,7 @@ impl IServerEntity {
     pub fn get_collideable<'a>(&self) -> Option<&'a mut ICollideable> {
         unsafe {
             let vtable = *(self as *const _ as *const *const usize);
-            let get_col: vfn!((*const IServerEntity) -> *mut ICollideable) = std::mem::transmute(vtable.add(3).read());
+            let get_col: vfn!((*const IServerEntity) -> *mut ICollideable) = std::mem::transmute(vtable.add(3 + DTOR_SHIFT).read());
             let ptr = get_col(self);
             if ptr.is_null() { None } else { Some(&mut *ptr) }
         }
@@ -108,7 +106,7 @@ impl IServerEntity {
     pub fn get_networkable<'a>(&self) -> Option<&'a mut IServerNetworkable> {
         unsafe {
             let vtable = *(self as *const _ as *const *const usize);
-            let get_net: vfn!((*const IServerEntity) -> *mut IServerNetworkable) = std::mem::transmute(vtable.add(4).read());
+            let get_net: vfn!((*const IServerEntity) -> *mut IServerNetworkable) = std::mem::transmute(vtable.add(4 + DTOR_SHIFT).read());
             let ptr = get_net(self);
             if ptr.is_null() { None } else { Some(&mut *ptr) }
         }
@@ -118,8 +116,10 @@ impl IServerEntity {
     pub fn get_handle(&self) -> CBaseHandle {
         unsafe {
             let vtable = *(self as *const _ as *const *const usize);
-            let get_handle: vfn!((*const IServerEntity) -> CBaseHandle) = std::mem::transmute(vtable.add(2).read());
-            get_handle(self)
+            // Returns const CBaseHandle& (pointer!) - by-value breaks i386 SysV ABI
+            let get_handle: vfn!((*const IServerEntity) -> *const CBaseHandle) = std::mem::transmute(vtable.add(2 + DTOR_SHIFT).read());
+            let ptr = get_handle(self);
+            if ptr.is_null() { CBaseHandle::default() } else { *ptr }
         }
     }
 
@@ -127,7 +127,7 @@ impl IServerEntity {
     pub fn get_model_index(&self) -> i32 {
         unsafe {
             let vtable = *(self as *const _ as *const *const usize);
-            let get_idx: vfn!((*const IServerEntity) -> c_int) = std::mem::transmute(vtable.add(6).read());
+            let get_idx: vfn!((*const IServerEntity) -> c_int) = std::mem::transmute(vtable.add(6 + DTOR_SHIFT).read());
             get_idx(self)
         }
     }
@@ -181,16 +181,12 @@ impl CBaseEntity {
         self.as_server_entity().get_networkable()?.get_server_class()
     }
 
-    //
-    // High-level entity manipulation methods
-    //
-
-    /// Retrieves the networkable class name of the entity.
+    /// Retrieves the networkable class name of the entity
     pub fn get_classname(&self) -> String {
         self.get_class_name()
     }
 
-    /// Reads the current health of the entity via the engine's DataMap.
+    /// Reads the current health of the entity via the engine's DataMap
     pub fn get_health(&self) -> i32 {
         let tools = crate::get_engine().server_tools();
         if let Some(val) = tools.get_key_value(self, "health") {
@@ -200,11 +196,10 @@ impl CBaseEntity {
         }
     }
 
-    /// Returns the current absolute world coordinates (origin) of the entity.
+    /// Returns the current absolute world coordinates (origin) of the entity
     pub fn get_origin(&self) -> Vector {
         let tools = crate::get_engine().server_tools();
         if let Some(val) = tools.get_key_value(self, "origin") {
-            // The string format is typically: "X Y Z"
             let parts: Vec<&str> = val.split_whitespace().collect();
             if parts.len() >= 3 {
                 return Vector {

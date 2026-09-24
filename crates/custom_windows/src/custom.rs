@@ -1,5 +1,8 @@
+use std::{thread, time::Duration};
+
 use overlay_types::{HotkeyManager, KeyCode, events::{self, OverlayEvent}};
-use portal2_sdk::Engine;
+use portal2_sdk::{Engine, get_engine};
+use portal2_sdk::logging::{self, Severity};
 use crate::{SharedState, Window};
 
 // ---------------------- \\
@@ -52,6 +55,26 @@ pub(crate) fn regist_events(engine: &Engine, _shared_state: &mut SharedState) {
     //         events::push_event(OverlayEvent::SetWindowState("Simple Window", is_enabled))
     //     }
     // });
+
+    // Register command inside the engine:
+ConCommand::register_new(
+    "cool_achievement",
+    "Teleports the player to a target location",
+    CvarFlags::NONE,
+    my_teleport_callback,
+).expect("Failed to register custom ConCommand");
+}
+
+use portal2_sdk::{ConCommand, CCommand, CvarFlags, con_print, con_color_print, Color};
+
+extern "C" fn my_teleport_callback(cmd: &CCommand) {
+    con_print!("Command called! Total arguments: {}\n", cmd.arg_count());
+
+    if let Some(target) = cmd.arg(1) {
+        con_color_print!(Color::rgb(255, 200, 0), "GO FUCK YOURSELF AND TAKE UR: {}\n", target);
+    } else {
+        con_color_print!(Color::rgb(255, 50, 50), "Usage: cool_achievement <name>\n");
+    }
 }
 
 

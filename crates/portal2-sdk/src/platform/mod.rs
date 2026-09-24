@@ -22,7 +22,7 @@ mod imp;
 #[cfg(not(any(target_os = "windows", target_os = "linux")))]
 compile_error!("portal2-sdk supports the Windows and native Linux builds of Portal 2 only");
 
-use std::ffi::CStr;
+use std::ffi::{c_void, CStr};
 use std::path::PathBuf;
 
 /// An engine module the SDK resolves interfaces from.
@@ -39,6 +39,8 @@ pub enum Module {
     VStdLib,
     /// `server` - the server-side game DLL, loaded only once a map is running.
     Server,
+    /// `tier0` - Valve's platform layer; hosts the logging system.
+    Tier0,
 }
 
 impl Module {
@@ -50,6 +52,7 @@ impl Module {
             Self::InputSystem => c"inputsystem.dll",
             Self::VStdLib => c"vstdlib.dll",
             Self::Server => c"server.dll",
+            Self::Tier0 => c"tier0.dll",
         }
     }
 
@@ -59,8 +62,10 @@ impl Module {
         match self {
             Self::Engine => c"engine.so",
             Self::InputSystem => c"inputsystem.so",
-            Self::VStdLib => c"vstdlib.so",
+            // Linked normally instead of dlopen'd, so they carry the `lib` prefix
+            Self::VStdLib => c"libvstdlib.so",
             Self::Server => c"server.so",
+            Self::Tier0 => c"libtier0.so",
         }
     }
 }
@@ -93,9 +98,24 @@ pub unsafe fn find_interface<T>(module: Module, interface_name: &CStr) -> *mut T
     unsafe { imp::find_interface(module, interface_name) }
 }
 
-/// The directory containing the binary this code is running from.
+/// Looks up a symbol exported by a module.
 ///
-/// Exposed to users through [`crate::utils::get_dll_directory`].
+/// Only useful for the handful of subsystems Valve exposes as plain exports
+/// rather than through `CreateInterface` - the tier0 logging system being the
+/// one this crate needs.
+///
+/// Returns a null pointer if the module is not loaded or does not export the
+/// symbol. Exports do differ between builds, so a null is a normal answer and
+/// not necessarily a bug.
+///
+/// # Safety
+///
+/// The caller must transmute the result to a signature that actually matches
+/// the exported function, calling convention included.
+pub unsafe fn find_export(module: Module, symbol: &CStr) -> *mut c_void {
+    unsafe { imp::find_export(module, symbol) }
+}
+
 pub(crate) fn module_dir_of_self() -> Option<PathBuf> {
     imp::module_dir_of_self()
 }

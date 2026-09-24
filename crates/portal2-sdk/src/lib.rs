@@ -19,9 +19,10 @@
 //!
 //! The **Windows** build is fully supported, natively and under Proton. Support for
 //! the **native Linux** build is in progress: the crate compiles for
-//! `i686-unknown-linux-gnu` and the [`platform`] layer works there, but
-//! [`Engine::initialize`] still resolves everything through Windows-only byte
-//! signatures and MSVC vtable layouts, so it returns an error instead.
+//! `i686-unknown-linux-gnu`, the [`platform`] layer works there, and vtable layouts
+//! account for the Itanium ABI. What remains is the handful of functions resolved
+//! by byte signature, which were scraped from the Windows binaries — until those
+//! are ported, [`Engine::initialize`] returns an error on Linux.
 //!
 //! ## Quick Start Examples
 //!
@@ -97,8 +98,10 @@ pub mod input_system;
 pub mod game_events;
 pub mod engine_trace;
 pub mod debug_overlay;
+pub mod logging;
 
 pub use crate::entities::Entities;
+use crate::platform::abi::DTOR_SHIFT;
 use crate::platform::Module;
 use crate::input_system::IInputStackSystem;
 use crate::server::IVEngineServer;
@@ -127,13 +130,10 @@ pub struct Engine {
     server_tools: OnceLock<IServerTools>,
 }
 
-/// SAFETY:
-/// This implementation is safe under the assumption that this struct is written to only
-/// ONCE during initialization from a single thread, and then only read from.
+// Written once during init, read-only afterwards
 unsafe impl Send for Engine {}
 unsafe impl Sync for Engine {}
 
-/// Provides safe, ergonomic accessors to the interfaces.
 impl Engine {
     pub fn client(&self) -> &IVEngineClient {
         &self.client
@@ -186,7 +186,6 @@ impl Engine {
     }
 }
 
-// A helper macro to reduce boilerplate when finding functions.
 macro_rules! find_fn {
     ($mem_slice:expr, $base_addr:expr, $pattern:expr, $mask:expr, $fn_name:literal) => {
         match memory::find_pattern($mem_slice, $pattern, $mask) {
@@ -208,17 +207,14 @@ macro_rules! get_vfunc { // for unique cases
 }
 
 
-/// Initializes all engine interfaces by finding them in memory and resolving function pointers.
-/// This is the core of the signature-based approach. It must be called once before `get()`.
 impl Engine {
+    /// Initializes all engine interfaces via signatures and vtables; must be called once before [`get_engine`]
     pub fn initialize() -> Result<&'static Engine, String> {
-        // The byte signatures below were lifted from the Windows binaries, and the
-        // vtable indices follow MSVC's layout. Neither carries over to the native
-        // Linux build, so bail out loudly instead of resolving garbage pointers.
-        // The platform layer itself is ready; see `platform` module docs.
+        // Byte signatures below are Windows-only; bail on Linux until ported
         if cfg!(not(target_os = "windows")) {
             return Err("Only the Windows build of Portal 2 is supported so far \
-                        (native Linux support is in progress)".to_string());
+                        (native Linux support is in progress: the remaining piece \
+                        is signature scanning)".to_string());
         }
 
         static INITED: AtomicBool = AtomicBool::new(false);
@@ -226,9 +222,6 @@ impl Engine {
             return Err("Re-initialization is prohibited!".to_string());
         }
 
-        // --- Get the base "this" pointers for each interface. ---
-        // We use `find_interface` for this, as it's a reliable way to get the
-        // object's address, which is required for all member function calls.
         let client_this = unsafe {
             platform::find_interface::<c_void>(Module::Engine, c"VEngineClient015")
         };
@@ -277,7 +270,6 @@ impl Engine {
             return Err("Failed to find IVDebugOverlay interface pointer.".to_string());
         }
 
-        // --- Get the memory ranges of the modules to scan. ---
         let engine_dll = platform::module_range(Module::Engine);
         let inputsystem_dll = platform::module_range(Module::InputSystem);
         let vstdlib_dll = platform::module_range(Module::VStdLib);
@@ -293,8 +285,6 @@ impl Engine {
 
         let (vstdlib_base, vstdlib_size) = vstdlib_dll.unwrap();
         let vstdlib_mem = unsafe { slice::from_raw_parts(vstdlib_base, vstdlib_size) };
-
-        // --- Find function addresses using signatures and construct interface structs. ---
 
         use signatures::iv_engine_client::*;
         let client = IVEngineClient {
@@ -316,7 +306,7 @@ impl Engine {
             execute_client_cmd_unrestricted:  find_fn!(engine_mem, engine_base, EXECUTE_CLIENT_CMD_UNRESTRICTED_PATTERN, EXECUTE_CLIENT_CMD_UNRESTRICTED_MASK, "ExecuteClientCmdUnrestricted"),
 
 
-            // Unique cases of too short functions. They cannot be found by signature, using vtable indexes
+            // Too short for signatures, grabbed from vtable directly
             con_is_visible:             get_vfunc!(client_this, 11),
             get_max_clients:            get_vfunc!(client_this, 20),
             is_drawing_loading_image:   get_vfunc!(client_this, 27),
@@ -349,8 +339,8 @@ impl Engine {
 
         let game_event_manager = IGameEventManager2 {
             this: game_event_manager_this as *mut _,
-            add_listener: get_vfunc!(game_event_manager_this, 3),
-            remove_listener: get_vfunc!(game_event_manager_this, 5),
+            add_listener: get_vfunc!(game_event_manager_this, 3 + DTOR_SHIFT),
+            remove_listener: get_vfunc!(game_event_manager_this, 5 + DTOR_SHIFT),
             listener: game_events::create_master_listener(),
         };
 
@@ -550,27 +540,27 @@ impl Engine {
         }
         let server_tools = IServerTools {
             this: server_tools_this as *mut _,
-            get_iserver_entity: get_vfunc!(server_tools_this, 1),
-            snap_player_to_position: get_vfunc!(server_tools_this, 2),
-            get_player_position: get_vfunc!(server_tools_this, 3),
-            set_player_fov: get_vfunc!(server_tools_this, 4),
-            get_player_fov: get_vfunc!(server_tools_this, 5),
-            is_in_no_clip_mode: get_vfunc!(server_tools_this, 6),
-            first_entity: get_vfunc!(server_tools_this, 7),
-            next_entity: get_vfunc!(server_tools_this, 8),
-            find_entity_by_hammer_id: get_vfunc!(server_tools_this, 9),
-            get_key_value: get_vfunc!(server_tools_this, 10),
-            set_key_value_vec: get_vfunc!(server_tools_this, 11),
-            set_key_value_flt: get_vfunc!(server_tools_this, 12),
-            set_key_value_str: get_vfunc!(server_tools_this, 13),
-            create_entity_by_name: get_vfunc!(server_tools_this, 14),
-            dispatch_spawn: get_vfunc!(server_tools_this, 15),
-            destroy_entity_by_hammer_id: get_vfunc!(server_tools_this, 16),
-            respawn_entities_with_edits: get_vfunc!(server_tools_this, 17),
-            reload_particle_defintions: get_vfunc!(server_tools_this, 18),
-            add_origin_to_pvs: get_vfunc!(server_tools_this, 19),
-            move_engine_view_to: get_vfunc!(server_tools_this, 20),
-            remove_entity: get_vfunc!(server_tools_this, 21),
+            get_iserver_entity: get_vfunc!(server_tools_this, 1 + DTOR_SHIFT),
+            snap_player_to_position: get_vfunc!(server_tools_this, 2 + DTOR_SHIFT),
+            get_player_position: get_vfunc!(server_tools_this, 3 + DTOR_SHIFT),
+            set_player_fov: get_vfunc!(server_tools_this, 4 + DTOR_SHIFT),
+            get_player_fov: get_vfunc!(server_tools_this, 5 + DTOR_SHIFT),
+            is_in_no_clip_mode: get_vfunc!(server_tools_this, 6 + DTOR_SHIFT),
+            first_entity: get_vfunc!(server_tools_this, 7 + DTOR_SHIFT),
+            next_entity: get_vfunc!(server_tools_this, 8 + DTOR_SHIFT),
+            find_entity_by_hammer_id: get_vfunc!(server_tools_this, 9 + DTOR_SHIFT),
+            get_key_value: get_vfunc!(server_tools_this, 10 + DTOR_SHIFT),
+            set_key_value_vec: get_vfunc!(server_tools_this, 11 + DTOR_SHIFT),
+            set_key_value_flt: get_vfunc!(server_tools_this, 12 + DTOR_SHIFT),
+            set_key_value_str: get_vfunc!(server_tools_this, 13 + DTOR_SHIFT),
+            create_entity_by_name: get_vfunc!(server_tools_this, 14 + DTOR_SHIFT),
+            dispatch_spawn: get_vfunc!(server_tools_this, 15 + DTOR_SHIFT),
+            destroy_entity_by_hammer_id: get_vfunc!(server_tools_this, 16 + DTOR_SHIFT),
+            respawn_entities_with_edits: get_vfunc!(server_tools_this, 17 + DTOR_SHIFT),
+            reload_particle_defintions: get_vfunc!(server_tools_this, 18 + DTOR_SHIFT),
+            add_origin_to_pvs: get_vfunc!(server_tools_this, 19 + DTOR_SHIFT),
+            move_engine_view_to: get_vfunc!(server_tools_this, 20 + DTOR_SHIFT),
+            remove_entity: get_vfunc!(server_tools_this, 21 + DTOR_SHIFT),
         };
 
         Some(server_tools)

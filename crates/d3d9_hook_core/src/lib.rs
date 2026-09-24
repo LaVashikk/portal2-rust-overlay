@@ -4,8 +4,8 @@
 //! - Patch IDirect3D9::CreateDevice (method 1) vtable entry (index 16).
 //! - Patch IDirect3DDevice9::Reset (index 16) and Present (index 17).
 //! - Expose two entrypoints:
-//!   - install_on_d3d9(d3d9_ptr, callbacks) — proxy scenario (method 1).
-//!   - start_offsets_hook_thread(offsets, delay_ms, callbacks) — client-wrapper/server-plugin (methods 2/3).
+//!   - install_on_d3d9(d3d9_ptr, callbacks) - proxy scenario (method 1).
+//!   - start_offsets_hook_thread(offsets, delay_ms, callbacks) - client-wrapper/server-plugin (methods 2/3).
 //! - Invoke callbacks for overlay lifecycle: on_device_created / on_present / on_pre_reset / on_post_reset.
 
 #![cfg(all(target_os = "windows", target_pointer_width = "32"))]

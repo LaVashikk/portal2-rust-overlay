@@ -373,7 +373,7 @@ If you've built something cool, we'd love to feature it!
 2.  Fork this repository and edit the `README.md` file.
 3.  Add a bullet point for your project in the "Projects Built with this Framework" section using this format:
     ```markdown
-    - [**Your Project Name**](https://github.com/your-username/your-repo) — A brief, one-line description of your tool.
+    - [**Your Project Name**](https://github.com/your-username/your-repo) - A brief, one-line description of your tool.
     ```
 4.  Submit a pull request!
 

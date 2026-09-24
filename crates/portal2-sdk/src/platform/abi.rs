@@ -1,30 +1,6 @@
-//! Calling-convention glue for the engine's C++ member functions.
-//!
-//! Every interface in this crate is a hand-written vtable, and the functions in it
-//! are C++ non-static members: the `this` pointer is passed implicitly, and *how*
-//! depends on the toolchain the game was built with.
-//!
-//! - **MSVC x86** (Windows build): `thiscall` - `this` is passed in `ECX`.
-//! - **GCC x86** (native Linux build): plain `cdecl` - `this` is an ordinary
-//!   leading stack argument.
-//!
-//! Either way the Rust-side signature is identical (`this` spelled out as the
-//! first parameter), only the ABI string differs. Hence these macros, instead of
-//! `#[cfg]`-duplicating ~240 declarations.
-//!
-//! # Caveat
-//!
-//! This equivalence breaks for functions returning a struct **by value**: MSVC
-//! returns small PODs in `EAX`/`EDX`, while the i386 System V ABI always goes
-//! through a hidden return-slot pointer. Such functions need per-platform
-//! handling and cannot just be wrapped in `vfn!`.
+//! C++ ABI glue: MSVC uses thiscall, GCC x86 uses cdecl (watch out for by-value struct returns, those diverge!)
 
-/// Declares a vtable function-pointer *type* using the platform's member-function ABI.
-///
-/// ```ignore
-/// type FnServerCmd = vfn!((this: *mut RawIVEngineClient, cmd: *const c_char));
-/// type FnIsInGame  = vfn!((this: *mut RawIVEngineClient) -> bool);
-/// ```
+/// Vtable fn-pointer type for the platform's member-fn ABI
 #[cfg(target_os = "windows")]
 macro_rules! vfn {
     ($($signature:tt)*) => { unsafe extern "thiscall" fn $($signature)* };
@@ -35,16 +11,7 @@ macro_rules! vfn {
     ($($signature:tt)*) => { unsafe extern "C" fn $($signature)* };
 }
 
-/// Defines free functions that the engine calls back *as* C++ virtual members.
-///
-/// Used for the vtables we fabricate ourselves (the game-event listener, the trace
-/// filter), where the function bodies are ours but the ABI must match the engine's.
-///
-/// ```ignore
-/// vfn_impl! {
-///     fn get_debug_id(_this: *mut c_void) -> i32 { 42 }
-/// }
-/// ```
+/// Callback fn exported to the engine using its member-fn ABI
 #[cfg(target_os = "windows")]
 macro_rules! vfn_impl {
     ($(
@@ -68,3 +35,45 @@ macro_rules! vfn_impl {
 }
 
 pub(crate) use {vfn, vfn_impl};
+
+/// Itanium splits a leading virtual dtor into two slots, shifting methods down by 1
+#[cfg(target_os = "windows")]
+pub(crate) const DTOR_SHIFT: usize = 0;
+
+#[cfg(not(target_os = "windows"))]
+pub(crate) const DTOR_SHIFT: usize = 1;
+
+/// Fabricated vtable with Itanium's 2-word prefix ahead of the slots (null type_info is fine, engine never dynamic_casts us)
+#[cfg(target_os = "windows")]
+#[repr(C)]
+pub(crate) struct VTable<T> {
+    fns: T,
+}
+
+#[cfg(not(target_os = "windows"))]
+#[repr(C)]
+pub(crate) struct VTable<T> {
+    offset_to_top: isize,
+    type_info: usize,
+    fns: T,
+}
+
+impl<T> VTable<T> {
+    #[cfg(target_os = "windows")]
+    pub(crate) const fn new(fns: T) -> Self {
+        Self { fns }
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    pub(crate) const fn new(fns: T) -> Self {
+        Self { offset_to_top: 0, type_info: 0, fns }
+    }
+
+    pub(crate) const fn vptr(&self) -> *const T {
+        &self.fns
+    }
+}
+
+const _: () = assert!(
+    std::mem::offset_of!(VTable<[usize; 2]>, fns) == if cfg!(target_os = "windows") { 0 } else { 2 * size_of::<usize>() }
+);

@@ -4,10 +4,8 @@ use crate::platform::abi::vfn;
 #[repr(C)]
 pub struct InputContextT { _private: [u8; 0] }
 
-// Opaque type for the `this` pointer.
 #[repr(C)] pub(crate) struct RawIInputStackSystem { _private: [u8; 0] }
 
-// --- Function Pointer Type Definitions ---
 type FnPushInputContext = vfn!((this: *mut RawIInputStackSystem) -> *mut InputContextT);
 type FnEnableInputContext = vfn!((this: *mut RawIInputStackSystem, context: *mut InputContextT, enable: bool));
 type FnSetCursorVisible = vfn!((this: *mut RawIInputStackSystem, context: *mut InputContextT, enable: bool));

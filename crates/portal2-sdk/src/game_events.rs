@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::ffi::{c_char, c_void, CStr};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{OnceLock, RwLock};
-use crate::platform::abi::{vfn, vfn_impl};
+use crate::platform::abi::{vfn, vfn_impl, VTable};
 
 /// A unique ID for a registered listener. Use this to unregister later.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -57,12 +57,9 @@ impl<'a> GameEvent<'a> {
     }
 }
 
-// --- INTERNAL BRIDGE ---
-
-/// A closure type for game event callbacks.
+/// A closure type for game event callbacks
 pub type EventCallback = Box<dyn Fn(&GameEvent) + Send + Sync + 'static>;
 
-/// Registry stores callbacks with their IDs indexed by event name.
 static EVENT_REGISTRY: OnceLock<RwLock<HashMap<String, Vec<(ListenerId, EventCallback)>>>> = OnceLock::new();
 static NEXT_ID: AtomicUsize = AtomicUsize::new(1);
 
@@ -75,11 +72,14 @@ pub struct MasterListener {
     vtable: *const IGameEventListener2Vtable,
 }
 
-static MASTER_LISTENER_VTABLE: IGameEventListener2Vtable = IGameEventListener2Vtable {
-    destructor: master_listener_destructor,
-    fire_game_event: master_listener_fire_game_event,
-    get_event_debug_id: master_listener_get_debug_id,
-};
+static MASTER_LISTENER_VTABLE: VTable<IGameEventListener2Vtable> =
+    VTable::new(IGameEventListener2Vtable {
+        #[cfg(not(target_os = "windows"))]
+        destructor_complete: master_listener_destructor,
+        destructor: master_listener_destructor,
+        fire_game_event: master_listener_fire_game_event,
+        get_event_debug_id: master_listener_get_debug_id,
+    });
 
 vfn_impl! {
     fn master_listener_fire_game_event(_this: *mut c_void, event: *mut IGameEvent) {
@@ -87,7 +87,6 @@ vfn_impl! {
         let safe_event = GameEvent { raw: unsafe { &*event } };
         let event_name = safe_event.name();
 
-        // Dispatch ONLY to listeners interested in THIS specific event
         if let Ok(registry) = get_registry().read() {
             if let Some(callbacks) = registry.get(event_name) {
                 for (_, callback) in callbacks {
@@ -101,8 +100,6 @@ vfn_impl! {
 
     fn master_listener_get_debug_id(_this: *mut c_void) -> i32 { 42 }
 }
-
-// FFI STRUCTURES
 
 #[repr(C)]
 pub(crate) struct IGameEvent {
@@ -143,19 +140,17 @@ pub struct IGameEventManager2 {
     pub(crate) this: *mut c_void,
     pub(crate) add_listener: vfn!((this: *mut c_void, listener: *mut c_void, name: *const c_char, server_side: bool) -> bool),
     pub(crate) remove_listener: vfn!((this: *mut c_void, listener: *mut c_void)),
-    /// The listener instance. Injected during initialization.
     pub(crate) listener: *mut MasterListener,
 }
 
 impl IGameEventManager2 {
-    /// Registers a closure and returns a ListenerId.
+    /// Registers a closure and returns a ListenerId
     pub fn listen<F>(&self, event_name: &str, callback: F) -> ListenerId
     where
         F: Fn(&GameEvent) + Send + Sync + 'static
     {
         let mut registry = get_registry().write().unwrap();
 
-        // If this is the first time we listen to this event, tell the engine
         if !registry.contains_key(event_name) {
             let name_c = std::ffi::CString::new(event_name).unwrap();
             unsafe {
@@ -194,8 +189,11 @@ impl IGameEventManager2 {
     }
 }
 
+// Leading virtual dtor means two dtor slots on Itanium (neither runs, Box is leaked)
 #[repr(C)]
 struct IGameEventListener2Vtable {
+    #[cfg(not(target_os = "windows"))]
+    pub destructor_complete: vfn!((this: *mut c_void, flags: i32)),
     pub destructor: vfn!((this: *mut c_void, flags: i32)),
     pub fire_game_event: vfn!((this: *mut c_void, event: *mut IGameEvent)),
     pub get_event_debug_id: vfn!((this: *mut c_void) -> i32),
@@ -203,6 +201,10 @@ struct IGameEventListener2Vtable {
 
 pub fn create_master_listener() -> *mut MasterListener {
     Box::into_raw(Box::new(MasterListener {
-        vtable: &MASTER_LISTENER_VTABLE,
+        vtable: MASTER_LISTENER_VTABLE.vptr(),
     }))
 }
+
+const _: () = assert!(
+    size_of::<IGameEventListener2Vtable>() / size_of::<usize>() == if cfg!(target_os = "windows") { 3 } else { 4 }
+);

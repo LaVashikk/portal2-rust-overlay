@@ -2,7 +2,6 @@ use std::ffi::{c_char, c_int, CString};
 use crate::types::{Vector, QAngle};
 use crate::platform::abi::vfn;
 
-// Opaque type for the `this` pointer.
 #[repr(C)] pub(crate) struct RawIVDebugOverlay { _private: [u8; 0] }
 
 type FnAddBoxOverlay = vfn!((this: *mut RawIVDebugOverlay, origin: *const Vector, mins: *const Vector, max: *const Vector, orientation: *const QAngle, r: c_int, g: c_int, b: c_int, a: c_int, duration: f32));
@@ -61,7 +60,7 @@ impl IVDebugOverlay {
     /// Returns `true` if the point is on screen, `false` if it is culled or behind the camera.
     pub fn world_to_screen(&self, point: &Vector) -> Option<Vector> {
         let mut screen = Vector::default();
-        // ScreenPosition returns 1 if the point is clipped/behind, 0 if successful.
+        // 0 = on screen, 1 = clipped/behind
         let result = unsafe { (self.screen_position)(self.this, point, &mut screen) };
         if result == 0 { Some(screen) } else { None }
     }

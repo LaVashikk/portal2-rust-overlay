@@ -11,10 +11,6 @@ impl<'a> Entities<'a> {
         Self { tools }
     }
 
-    // --------------------------------------------------------------------
-    // VScript-style API
-    // --------------------------------------------------------------------
-
     pub fn first(&self) -> Option<&mut CBaseEntity> {
         self.tools.first_entity()
     }
@@ -23,7 +19,7 @@ impl<'a> Entities<'a> {
         self.tools.next_entity(prev)
     }
 
-    /// Finds the next entity matching the specified classname.
+    /// Finds the next entity matching the specified classname
     pub fn find_by_classname(&self, prev: Option<&CBaseEntity>, classname: &str) -> Option<&mut CBaseEntity> {
         let mut current = match prev {
             Some(ent) => self.tools.next_entity(ent),
@@ -32,8 +28,7 @@ impl<'a> Entities<'a> {
 
         while let Some(ent) = current {
             if ent.get_classname() == classname {
-                // Unsafe is required here to bypass the borrow checker's limitation
-                // when returning a mutable reference directly from a loop.
+                // Borrow checker hates returning &mut from a loop without polonius
                 return Some(unsafe { &mut *(ent as *mut CBaseEntity) });
             }
             current = self.tools.next_entity(ent);
@@ -74,12 +69,8 @@ impl<'a> Entities<'a> {
         None
     }
 
-    // --------------------------------------------------------------------
-    // Standard Rust iterators
-    // --------------------------------------------------------------------
-
     /// Returns an iterator over all entities on the server.
-    /// Enables the use of standard Rust iterator adapters (e.g., `.filter()`, `.map()`, `for` loops).
+    /// Enables the use of standard Rust iterator adapters (e.g., `.filter()`, `.map()`, `for` loops)
     pub fn iter(&self) -> EntityIter<'a> {
         EntityIter {
             tools: self.tools,
@@ -116,7 +107,6 @@ impl<'a> Iterator for EntityIter<'a> {
                     return None;
                 }
 
-                // Cast the raw pointer back to a reference to fetch the next entity
                 let prev_ref = &*(self.current_ptr as *const CBaseEntity);
                 let next_ent = self.tools.next_entity(prev_ref);
 

@@ -155,10 +155,6 @@ pub struct IVEngineServer {
     pub(crate) get_client_cross_play_platform: vfn!((this: *mut c_void, client_index: c_int) -> c_int),
 }
 
-// ==========================================================================
-// Safe Rust Abstractions
-// ==========================================================================
-
 impl IVEngineServer {
     /// Tell engine to change level ( "changelevel s1\n" or "changelevel2 s1 s2\n" )
     pub fn change_level(&self, s1: &str, s2: &str) {
