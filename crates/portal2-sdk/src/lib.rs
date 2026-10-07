@@ -206,6 +206,16 @@ macro_rules! get_vfunc { // for unique cases
     };
 }
 
+// MSVC and Itanium order same-named virtual overloads differently (indices before DTOR_SHIFT, checked in server.so)
+#[cfg(target_os = "windows")]
+const SET_KEY_VALUE_VEC: usize = 11;
+#[cfg(target_os = "windows")]
+const SET_KEY_VALUE_STR: usize = 13;
+#[cfg(not(target_os = "windows"))]
+const SET_KEY_VALUE_VEC: usize = 13;
+#[cfg(not(target_os = "windows"))]
+const SET_KEY_VALUE_STR: usize = 11;
+
 
 impl Engine {
     /// Initializes all engine interfaces via signatures and vtables; must be called once before [`get_engine`]
@@ -507,7 +517,8 @@ impl Engine {
             add_line_overlay: get_vfunc!(debug_overlay_this, 4),
             add_text_overlay: get_vfunc!(debug_overlay_this, 5),
             add_screen_text_overlay: get_vfunc!(debug_overlay_this, 7),
-            screen_position: get_vfunc!(debug_overlay_this, 12),
+            // Slot 12 is ScreenPosition(float, float, Vector&); the Vector overload is 11.
+            screen_position: get_vfunc!(debug_overlay_this, 11),
             clear_all_overlays: get_vfunc!(debug_overlay_this, 16),
         };
 
@@ -550,9 +561,9 @@ impl Engine {
             next_entity: get_vfunc!(server_tools_this, 8 + DTOR_SHIFT),
             find_entity_by_hammer_id: get_vfunc!(server_tools_this, 9 + DTOR_SHIFT),
             get_key_value: get_vfunc!(server_tools_this, 10 + DTOR_SHIFT),
-            set_key_value_vec: get_vfunc!(server_tools_this, 11 + DTOR_SHIFT),
+            set_key_value_vec: get_vfunc!(server_tools_this, SET_KEY_VALUE_VEC + DTOR_SHIFT),
             set_key_value_flt: get_vfunc!(server_tools_this, 12 + DTOR_SHIFT),
-            set_key_value_str: get_vfunc!(server_tools_this, 13 + DTOR_SHIFT),
+            set_key_value_str: get_vfunc!(server_tools_this, SET_KEY_VALUE_STR + DTOR_SHIFT),
             create_entity_by_name: get_vfunc!(server_tools_this, 14 + DTOR_SHIFT),
             dispatch_spawn: get_vfunc!(server_tools_this, 15 + DTOR_SHIFT),
             destroy_entity_by_hammer_id: get_vfunc!(server_tools_this, 16 + DTOR_SHIFT),

@@ -8,7 +8,8 @@
 //! The Windows build (the one everyone actually plays, natively or through Proton)
 //! is fully supported. The native Linux build is a work in progress - this layer
 //! already works there, but [`crate::Engine::initialize`] does not: it still
-//! resolves functions through Windows-only byte signatures and MSVC vtable layouts.
+//! resolves functions through Windows-only byte signatures (vtable layouts are
+//! already platform-aware).
 //!
 //! Both builds of Portal 2 are 32-bit; the structure layouts in [`crate::types`]
 //! assume `target_pointer_width = "32"`.

@@ -1,6 +1,6 @@
 #![allow(unused)]
 use std::ffi::{c_char, c_int, c_void, CStr};
-use crate::platform::abi::vfn;
+use crate::platform::abi::{vfn, DTOR_SHIFT};
 
 mod flags;
 mod convar;
@@ -80,10 +80,9 @@ type FnUnregisterConCommand = vfn!((this: *mut RawICvar, base: *mut ConCommandBa
 type FnConsoleColorPrintf = unsafe extern "C" fn(this: *mut RawICvar, color: *const Color, format: *const c_char, msg: *const c_char);
 type FnConsolePrintf = unsafe extern "C" fn(this: *mut RawICvar, format: *const c_char, msg: *const c_char);
 
-/// Defines the virtual method table (`vtable`) for a `ConVar` object inheriting from `IConVar`.
+/// `IConVar` sub-vtable of a `ConVar` (second vptr, at object+0x18)
 #[repr(C)]
 pub struct ConVarVTable {
-    _pad0: [usize; 12],
     pub set_value_str: FnSetValueStr,
     pub set_value_float: FnSetValueFloat,
     pub set_value_int: FnSetValueInt,
@@ -111,8 +110,8 @@ impl ConCommandBase {
     pub fn is_command(&self) -> bool {
         type FnIsCommand = vfn!((this: *const ConCommandBase) -> bool);
         unsafe {
-            let vtable = *(self.vtable as *const *const usize);
-            let func_ptr = vtable.add(1).read();
+            // `vtable` already points at slot 0, no extra indirection
+            let func_ptr = (self.vtable as *const usize).add(1 + DTOR_SHIFT).read();
             let is_command_fn: FnIsCommand = std::mem::transmute(func_ptr);
             is_command_fn(self)
         }
@@ -374,3 +373,5 @@ impl ICvar {
         }
     }
 }
+
+const _: () = assert!(size_of::<ConVarVTable>() / size_of::<usize>() == 3);

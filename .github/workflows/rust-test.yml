@@ -28,10 +28,8 @@ jobs:
     - name: Build
       run: cargo build --target i686-pc-windows-gnu --verbose
 
-  # Guards the published crate: docs.rs builds `portal2-sdk` for
-  # i686-pc-windows-msvc, so a broken doc build must fail here and not on release.
-  # Tests run on the host instead - the SDK builds for Linux, which is what makes
-  # them runnable at all (the game itself is not needed for them).
+  # Guards the published crate: docs.rs builds `portal2-sdk` for i686-pc-windows-msvc, so catch doc breaks here
+  # Tests run on the real 32-bit Linux ABI (no game needed)
   sdk:
     runs-on: ubuntu-latest
 
@@ -39,15 +37,15 @@ jobs:
     - uses: actions/checkout@v4
 
     - name: Install Rust target
-      run: rustup target add i686-pc-windows-msvc
+      run: rustup target add i686-pc-windows-msvc i686-unknown-linux-gnu
 
-    - name: Test
-      run: cargo test -p portal2-sdk --target x86_64-unknown-linux-gnu
-
-    - name: Check the native Linux target
+    - name: Install 32-bit runtime
       run: |
-        rustup target add i686-unknown-linux-gnu
-        cargo check -p portal2-sdk --target i686-unknown-linux-gnu
+        sudo apt-get update
+        sudo apt-get install -y gcc-multilib libc6-dev-i386
+
+    - name: Test (native Linux ABI)
+      run: cargo test -p portal2-sdk --target i686-unknown-linux-gnu
 
     - name: Build documentation
       env:

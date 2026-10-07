@@ -32,24 +32,26 @@ use super::{ConCommandBase, CvarFlags};
 #[repr(C)]
 pub struct ConVar {
     /// Base fields inherited from `ConCommandBase` (`vtable`, `name`, `help_string`, `flags`, `is_registered`).
-    pub base: ConCommandBase,            // Size: 0x18
+    pub base: ConCommandBase,            // 0x00
 
-    pub iconvar_vtable: *const c_void,
-    pub parent: *mut ConVar,             // +0x18
-    pub default_value: *const c_char,    // +0x1C
-    pub string: *mut c_char,             // +0x20
-    pub string_length: c_int,            // +0x24
-    pub float_value: f32,                // +0x28
-    pub int_value: i32,                  // +0x2C
-    pub has_min: bool,                   // +0x30
+    pub iconvar_vtable: *const c_void,   // 0x18, `IConVar` sub-vtable
+    pub parent: *mut ConVar,             // 0x1C
+    pub default_value: *const c_char,    // 0x20
+    pub string: *mut c_char,             // 0x24
+    pub string_length: c_int,            // 0x28
+    pub float_value: f32,                // 0x2C
+    pub int_value: i32,                  // 0x30
+    pub has_min: bool,                   // 0x34
 
-    pub _pad_min: [u8; 3],               // +0x31
-    pub min_val: f32,                    // +0x34
-    pub has_max: bool,                   // +0x38
-    pub _pad_max: [u8; 3],               // +0x39
+    pub _pad_min: [u8; 3],               // 0x35
+    pub min_val: f32,                    // 0x38
+    pub has_max: bool,                   // 0x3C
+    pub _pad_max: [u8; 3],               // 0x3D
 
-    pub max_val: f32,                    // +0x3C
-    pub change_callback: *const c_void,  // +0x40
+    pub max_val: f32,                    // 0x40
+    /// First word of the engine's `CUtlVector<FnChangeCallback_t>` - the whole vector below must stay zeroed for a newly registered cvar
+    pub change_callback: *const c_void,  // 0x44
+    _pad_callbacks: [usize; 4],          // 0x48..0x58
 }
 
 /// A high-level builder for constructing and registering new custom `ConVar`s cleanly.
@@ -170,6 +172,7 @@ impl<'a> ConVarBuilder<'a> {
             _pad_max: [0; 3],
             max_val,
             change_callback: std::ptr::null(),
+            _pad_callbacks: [0; 4],
         });
 
         let convar_ptr = Box::leak(convar_box);
@@ -225,7 +228,12 @@ impl ConVar {
     }
 
     fn vtable(&self) -> &super::ConVarVTable {
-        unsafe { &*self.base.vtable }
+        unsafe { &*(self.iconvar_vtable as *const super::ConVarVTable) }
+    }
+
+    // `IConVar` sits at object+0x18; its thunks expect the subobject `this` and read `m_pParent` at `this + 4`
+    fn iconvar_this(&self) -> *mut ConVar {
+        std::ptr::addr_of!(self.iconvar_vtable) as *mut ConVar
     }
 
     /// Returns the current value of the `ConVar` as a 32-bit signed integer (`i32`).
@@ -335,18 +343,21 @@ impl ConVar {
     /// Sets the ConVar value using a string, correctly invoking engine callbacks.
     pub fn set_value_str(&mut self, value: &str) {
         if let Ok(c_str) = std::ffi::CString::new(value) {
-            unsafe { (self.vtable().set_value_str)(self, c_str.as_ptr()) };
+            let this = self.iconvar_this();
+            unsafe { (self.vtable().set_value_str)(this, c_str.as_ptr()) };
         }
     }
 
     /// Sets the `ConVar` value using a float, correctly invoking engine callbacks.
     pub fn set_value_float(&mut self, value: f32) {
-        unsafe { (self.vtable().set_value_float)(self, value) };
+        let this = self.iconvar_this();
+        unsafe { (self.vtable().set_value_float)(this, value) };
     }
 
     /// Sets the ConVar value using an integer, correctly invoking engine callbacks.
     pub fn set_value_int(&mut self, value: i32) {
-        unsafe { (self.vtable().set_value_int)(self, value) };
+        let this = self.iconvar_this();
+        unsafe { (self.vtable().set_value_int)(this, value) };
     }
 
     /// Resets the `ConVar` back to its default value (`default_value`).
@@ -364,3 +375,15 @@ impl ConVar {
         self.set_value_str(&default_str);
     }
 }
+
+#[cfg(target_pointer_width = "32")]
+const _: () = {
+    assert!(size_of::<ConVar>() == 0x58);
+    assert!(std::mem::offset_of!(ConVar, iconvar_vtable) == 0x18);
+    assert!(std::mem::offset_of!(ConVar, parent) == 0x1c);
+    assert!(std::mem::offset_of!(ConVar, string) == 0x24);
+    assert!(std::mem::offset_of!(ConVar, float_value) == 0x2c);
+    assert!(std::mem::offset_of!(ConVar, int_value) == 0x30);
+    assert!(std::mem::offset_of!(ConVar, min_val) == 0x38);
+    assert!(std::mem::offset_of!(ConVar, max_val) == 0x40);
+};

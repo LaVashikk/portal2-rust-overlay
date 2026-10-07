@@ -121,10 +121,36 @@ pub(super) fn module_dir_of_self() -> Option<PathBuf> {
         return None;
     }
 
-    let path = unsafe { CStr::from_ptr(info.dli_fname) };
-    Path::new(OsStr::from_bytes(path.to_bytes()))
-        .parent()
-        .map(Path::to_path_buf)
+    let name = unsafe { CStr::from_ptr(info.dli_fname) };
+    let path = Path::new(OsStr::from_bytes(name.to_bytes()));
+    let parent = path.parent()?;
+    if parent.is_absolute() {
+        return Some(parent.to_path_buf());
+    }
+
+    // dladdr returns whatever name the .so was opened with (`./plugin.so`), which breaks once Source chdirs
+    // /proc/self/maps keeps the absolute path from mmap time
+    absolute_object_path(info.dli_fbase).and_then(|path| path.parent().map(Path::to_path_buf))
+}
+
+fn absolute_object_path(base: *mut c_void) -> Option<PathBuf> {
+    let maps = std::fs::read_to_string("/proc/self/maps").ok()?;
+    let base = base as usize;
+
+    maps.lines().find_map(|line| {
+        let mut fields = line.splitn(6, ' ');
+        let range = fields.next()?;
+        let (start, end) = range.split_once('-')?;
+        let start = usize::from_str_radix(start, 16).ok()?;
+        let end = usize::from_str_radix(end, 16).ok()?;
+        let _perms = fields.next()?;
+        let _offset = fields.next()?;
+        let _dev = fields.next()?;
+        let _inode = fields.next()?;
+        let path = fields.next()?.trim_end_matches(" (deleted)");
+
+        (start <= base && base < end && path.starts_with('/')).then(|| PathBuf::from(path))
+    })
 }
 
 #[cfg(test)]
@@ -155,5 +181,6 @@ mod tests {
     fn resolves_own_directory() {
         let dir = module_dir_of_self().expect("the test binary has a path");
         assert!(dir.is_dir(), "{:?} is not a directory", dir);
+        assert!(dir.is_absolute(), "{:?} is not absolute", dir);
     }
 }

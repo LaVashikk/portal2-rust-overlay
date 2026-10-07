@@ -249,6 +249,7 @@ pub struct ITraceFilterVTable {
     pub get_trace_type: vfn!((this: *mut c_void) -> TraceTypeT),
 }
 
+#[repr(C)]
 pub struct TraceFilter {
     pub vtable: *const ITraceFilterVTable,
     pub skip: *mut c_void,

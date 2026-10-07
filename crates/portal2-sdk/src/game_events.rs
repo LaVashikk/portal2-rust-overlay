@@ -118,6 +118,9 @@ impl IGameEvent {
 
 #[repr(C)]
 struct IGameEventVtable {
+    // Leading virtual dtor: Itanium stores both the complete and deleting variants
+    #[cfg(not(target_os = "windows"))]
+    destructor_complete: vfn!((this: *mut c_void, flags: i32)),
     destructor: vfn!((this: *mut c_void, flags: i32)),
     get_name: vfn!((this: *mut c_void) -> *const c_char),
     is_reliable: vfn!((this: *mut c_void) -> bool),
@@ -205,6 +208,7 @@ pub fn create_master_listener() -> *mut MasterListener {
     }))
 }
 
-const _: () = assert!(
-    size_of::<IGameEventListener2Vtable>() / size_of::<usize>() == if cfg!(target_os = "windows") { 3 } else { 4 }
-);
+const _: () = {
+    assert!(size_of::<IGameEventListener2Vtable>() / size_of::<usize>() == if cfg!(target_os = "windows") { 3 } else { 4 });
+    assert!(size_of::<IGameEventVtable>() / size_of::<usize>() == if cfg!(target_os = "windows") { 15 } else { 16 });
+};
