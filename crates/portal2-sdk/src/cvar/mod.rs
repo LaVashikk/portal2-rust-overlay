@@ -1,6 +1,6 @@
 #![allow(unused)]
 use std::ffi::{c_char, c_int, c_void, CStr};
-use crate::platform::abi::{vfn, DTOR_SHIFT};
+use crate::platform::abi::{define_interface, vcall, vfn, DTOR_SHIFT};
 
 mod flags;
 mod convar;
@@ -73,19 +73,27 @@ impl Color {
 type FnSetValueStr = vfn!((this: *mut ConVar, value: *const c_char));
 type FnSetValueFloat = vfn!((this: *mut ConVar, value: f32));
 type FnSetValueInt = vfn!((this: *mut ConVar, value: i32));
-type FnFindVar = vfn!((this: *mut RawICvar, var_name: *const c_char) -> *mut ConVar);
-type FnFindCommandBase = vfn!((this: *mut RawICvar, name: *const c_char) -> *mut ConCommandBase);
-type FnRegisterConCommand = vfn!((this: *mut RawICvar, base: *mut ConCommandBase));
-type FnUnregisterConCommand = vfn!((this: *mut RawICvar, base: *mut ConCommandBase));
-type FnConsoleColorPrintf = unsafe extern "C" fn(this: *mut RawICvar, color: *const Color, format: *const c_char, msg: *const c_char);
-type FnConsolePrintf = unsafe extern "C" fn(this: *mut RawICvar, format: *const c_char, msg: *const c_char);
+type FnSetValueColor = vfn!((this: *mut ConVar, value: u32));
 
 /// `IConVar` sub-vtable of a `ConVar` (second vptr, at object+0x18)
+///
+/// GCC emits the `SetValue` overloads in header order (`str`/`float`/`int`/`Color`), MSVC reverses them (`Color`/`int`/`float`/`str`)
+#[cfg(target_os = "windows")]
+#[repr(C)]
+pub struct ConVarVTable {
+    _set_value_color: FnSetValueColor,
+    pub set_value_int: FnSetValueInt,
+    pub set_value_float: FnSetValueFloat,
+    pub set_value_str: FnSetValueStr,
+}
+
+#[cfg(not(target_os = "windows"))]
 #[repr(C)]
 pub struct ConVarVTable {
     pub set_value_str: FnSetValueStr,
     pub set_value_float: FnSetValueFloat,
     pub set_value_int: FnSetValueInt,
+    _set_value_color: FnSetValueColor,
 }
 
 /// The common base structure shared by `ConVar` and `ConCommand` inside the engine's `ICvar` registry.
@@ -106,15 +114,9 @@ impl ConCommandBase {
         unsafe { self.next.as_mut() }
     }
 
-    /// Checks if this `ConCommandBase` is an executable command (`ConCommand`) rather than a variable (`ConVar`).
+    /// Checks if this `ConCommandBase` is an executable command (`ConCommand`) rather than a variable (`ConVar`)
     pub fn is_command(&self) -> bool {
-        type FnIsCommand = vfn!((this: *const ConCommandBase) -> bool);
-        unsafe {
-            // `vtable` already points at slot 0, no extra indirection
-            let func_ptr = (self.vtable as *const usize).add(1 + DTOR_SHIFT).read();
-            let is_command_fn: FnIsCommand = std::mem::transmute(func_ptr);
-            is_command_fn(self)
-        }
+        unsafe { vcall!(self, 1 + DTOR_SHIFT => (*const ConCommandBase) -> bool) }
     }
 
     /// Checks if this item is currently registered in the `ICvar` system.
@@ -168,7 +170,6 @@ pub struct CCommand {
     pub args_buffer: [c_char; 512],
     pub argv_buffer: [c_char; 512],
     pub argv: [*const c_char; 64],
-    pub source: c_int,
 }
 
 impl CCommand {
@@ -240,36 +241,38 @@ impl CCommand {
 
 #[repr(C)] pub(crate) struct RawICvar { _private: [u8; 0] }
 
-/// Represents an instance of the `ICvar` interface (the central console subsystem in Portal 2).
-///
-/// Provides methods for finding existing console variables (`ConVar`) and commands (`ConCommand`),
-/// registering new custom variables/commands, and printing messages directly to the developer console (`~`).
-///
-/// # Example
-///
-/// ```rust,no_run
-/// use portal2_sdk::{Color, con_print, con_color_print};
-///
-/// let engine = portal2_sdk::get_engine();
-/// let cvar_system = engine.cvar_system();
-///
-/// // Find and modify an existing engine cvar:
-/// if let Some(cheats) = cvar_system.find_var("sv_cheats") {
-///     cheats.set_value_int(1);
-/// }
-///
-/// // Print directly to the developer console:
-/// cvar_system.console_print("Hello from Rust SDK!\n");
-/// cvar_system.console_color_print(Color::rgb(0, 255, 0), "[SUCCESS] Mod initialized!\n");
-/// ```
-pub struct ICvar {
-    pub(crate) this: *mut RawICvar,
-    pub(crate) find_var: FnFindVar,
-    pub(crate) find_command_base: FnFindCommandBase,
-    pub(crate) register_con_command: FnRegisterConCommand,
-    pub(crate) unregister_con_command: FnUnregisterConCommand,
-    pub(crate) console_color_printf: FnConsoleColorPrintf,
-    pub(crate) console_printf: FnConsolePrintf,
+define_interface! {
+    /// Represents an instance of the `ICvar` interface (the central console subsystem in Portal 2)
+    ///
+    /// Provides methods for finding existing console variables (`ConVar`) and commands (`ConCommand`),
+    /// registering new custom variables/commands, and printing messages directly to the developer console (`~`)
+    ///
+    /// # Example
+    ///
+    /// ```rust,no_run
+    /// use portal2_sdk::{Color, con_print, con_color_print};
+    ///
+    /// let engine = portal2_sdk::get_engine();
+    /// let cvar_system = engine.cvar_system();
+    ///
+    /// // Find and modify an existing engine cvar:
+    /// if let Some(cheats) = cvar_system.find_var("sv_cheats") {
+    ///     cheats.set_value_int(1);
+    /// }
+    ///
+    /// // Print directly to the developer console:
+    /// cvar_system.console_print("Hello from Rust SDK!\n");
+    /// cvar_system.console_color_print(Color::rgb(0, 255, 0), "[SUCCESS] Mod initialized!\n");
+    /// ```
+    pub struct ICvar(RawICvar) slots ICvarSlots {
+        fn find_var(var_name: *const c_char) -> *mut ConVar;
+        fn find_command_base(name: *const c_char) -> *mut ConCommandBase;
+        fn register_con_command(base: *mut ConCommandBase);
+        fn unregister_con_command(base: *mut ConCommandBase);
+        // Variadic member functions are `cdecl` with `this` first, even on MSVC
+        cdecl console_color_printf(color: *const Color, format: *const c_char, ...);
+        cdecl console_printf(format: *const c_char, ...);
+    }
 }
 
 impl ICvar {
@@ -374,4 +377,8 @@ impl ICvar {
     }
 }
 
-const _: () = assert!(size_of::<ConVarVTable>() / size_of::<usize>() == 3);
+const _: () = {
+    assert!(size_of::<ConVarVTable>() / size_of::<usize>() == 4);
+    assert!(std::mem::offset_of!(ConVarVTable, set_value_str) == if cfg!(target_os = "windows") { 12 } else { 0 });
+    assert!(size_of::<CCommand>() == 0x508);
+};

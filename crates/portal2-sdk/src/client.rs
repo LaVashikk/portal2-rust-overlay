@@ -3,58 +3,37 @@ use std::ffi::{c_char, c_int, CStr, CString};
 use crate::types::ModelT;
 
 use super::types::{PlayerInfo, QAngle};
-use crate::platform::abi::vfn;
+use crate::platform::abi::define_interface;
 
 #[repr(C)] pub(crate) struct RawIVEngineClient { _private: [u8; 0] }
 
-type FnGetScreenSize = vfn!((this: *const IVEngineClient, w: *mut c_int, h: *mut c_int));
-type FnServerCmd = vfn!((this: *mut RawIVEngineClient, cmd: *const c_char, reliable: bool));
-type FnClientCmd = vfn!((this: *mut RawIVEngineClient, cmd: *const c_char));
-type FnGetPlayerInfo = vfn!((this: *mut RawIVEngineClient, ent_num: c_int, p_info: *mut PlayerInfo) -> bool);
-type FnGetPlayerForUserID = vfn!((this: *const RawIVEngineClient, user_id: c_int) -> c_int);
-type FnGetLastTimeStamp = vfn!((this: *mut RawIVEngineClient) -> f32);
-type FnGetViewAngles = vfn!((this: *mut RawIVEngineClient, va: *mut QAngle));
-type FnSetViewAngles = vfn!((this: *mut RawIVEngineClient, va: *const QAngle));
-type FnGetMaxClients = vfn!((this: *mut RawIVEngineClient) -> c_int);
-type FnIsInGame = vfn!((this: *mut RawIVEngineClient) -> bool);
-type FnIsConnected = vfn!((this: *mut RawIVEngineClient) -> bool);
-type FnIsDrawingLoadingImage = vfn!((this: *mut RawIVEngineClient) -> bool);
-type FnGetLevelName = vfn!((this: *mut RawIVEngineClient) -> *const c_char);
-type FnExecuteClientCmdUnrestricted = vfn!((this: *mut RawIVEngineClient, cmd: *const c_char));
-type FnIsSinglplayer = vfn!((this: *mut RawIVEngineClient) -> bool);
-type FnConIsVisible = vfn!((this: *const RawIVEngineClient) -> bool);
-type FnGetLocalPlayer = vfn!((this: *const RawIVEngineClient) -> c_int);
-type FnLoadModel = vfn!((this: *const RawIVEngineClient, name: *const c_char, is_prop: bool) -> *const ModelT);
-type FnKeyLookupBinding = vfn!((this: *const RawIVEngineClient, binding: *const c_char) -> *const c_char);
-type FnIsPaused = vfn!((this: *const RawIVEngineClient) -> bool);
-
-/// Represents an instance of the IVEngineClient interface.
-/// Instead of a vtable, it holds a 'this' pointer to the C++ object
-/// and direct pointers to the functions we need.
-pub struct IVEngineClient {
-    pub(crate) this: *mut RawIVEngineClient,
-
-    pub(crate) get_screen_size: FnGetScreenSize,
-    pub(crate) server_cmd: FnServerCmd,
-    pub(crate) client_cmd: FnClientCmd,
-    pub(crate) get_player_info: FnGetPlayerInfo,
-    pub(crate) get_player_for_user_id: FnGetPlayerForUserID,
-    pub(crate) get_last_time_stamp: FnGetLastTimeStamp,
-    pub(crate) get_view_angles: FnGetViewAngles,
-    pub(crate) set_view_angles: FnSetViewAngles,
-    pub(crate) get_max_clients: FnGetMaxClients,
-    pub(crate) is_in_game: FnIsInGame,
-    pub(crate) is_connected: FnIsConnected,
-    pub(crate) is_paused: FnIsPaused,
-    pub(crate) is_drawing_loading_image: FnIsDrawingLoadingImage,
-    pub(crate) get_level_name: FnGetLevelName,
-    pub(crate) get_level_name_short: FnGetLevelName,
-    pub(crate) execute_client_cmd_unrestricted: FnExecuteClientCmdUnrestricted,
-    pub(crate) is_singlplayer: FnIsSinglplayer,
-    pub(crate) con_is_visible: FnConIsVisible,
-    pub(crate) get_local_player: FnGetLocalPlayer,
-    pub(crate) load_model: FnLoadModel,
-    pub(crate) key_lookup_binding: FnKeyLookupBinding,
+define_interface! {
+    /// Represents an instance of the IVEngineClient interface
+    ///
+    /// Holds the C++ `this` pointer and direct function pointers resolved from the active game profile's vtable slots
+    pub struct IVEngineClient(RawIVEngineClient) slots IVEngineClientSlots {
+        fn get_screen_size(w: *mut c_int, h: *mut c_int);
+        fn server_cmd(cmd: *const c_char, reliable: bool);
+        fn client_cmd(cmd: *const c_char);
+        fn get_player_info(ent_num: c_int, p_info: *mut PlayerInfo) -> bool;
+        fn get_player_for_user_id(user_id: c_int) -> c_int;
+        fn get_last_time_stamp() -> f32;
+        fn get_view_angles(va: *mut QAngle);
+        fn set_view_angles(va: *const QAngle);
+        fn get_max_clients() -> c_int;
+        fn is_in_game() -> bool;
+        fn is_connected() -> bool;
+        fn is_paused() -> bool;
+        fn is_drawing_loading_image() -> bool;
+        fn get_level_name() -> *const c_char;
+        fn get_level_name_short() -> *const c_char;
+        fn execute_client_cmd_unrestricted(cmd: *const c_char);
+        fn is_singlplayer() -> bool;
+        fn con_is_visible() -> bool;
+        fn get_local_player() -> c_int;
+        fn load_model(name: *const c_char, is_prop: bool) -> *const ModelT;
+        fn key_lookup_binding(binding: *const c_char) -> *const c_char;
+    }
 }
 
 impl IVEngineClient {
@@ -158,12 +137,12 @@ impl IVEngineClient {
 
     /// Returns `true` if the console is visible
     pub fn con_is_visible(&self) -> bool {
-        unsafe { (self.con_is_visible)(self.this as *const _) }
+        unsafe { (self.con_is_visible)(self.this) }
     }
 
     /// Returns the entity index of the local player
     pub fn get_local_player(&self) -> i32 {
-        unsafe { (self.get_local_player)(self.this as *const _) as i32 }
+        unsafe { (self.get_local_player)(self.this) as i32 }
     }
 
     /// Loads a model by its name.
@@ -174,7 +153,7 @@ impl IVEngineClient {
             Err(_) => return None,
         };
 
-        let model_ptr = unsafe { (self.load_model)(self.this as *const _, c_str.as_ptr(), is_prop) };
+        let model_ptr = unsafe { (self.load_model)(self.this, c_str.as_ptr(), is_prop) };
 
         if model_ptr.is_null() {
             None
@@ -191,7 +170,7 @@ impl IVEngineClient {
             Err(_) => return String::new(),
         };
 
-        let result_ptr = unsafe { (self.key_lookup_binding)(self.this as *const _, c_str.as_ptr()) };
+        let result_ptr = unsafe { (self.key_lookup_binding)(self.this, c_str.as_ptr()) };
 
         if result_ptr.is_null() {
             return String::new();
@@ -208,13 +187,13 @@ impl IVEngineClient {
         let mut width: c_int = 0;
         let mut height: c_int = 0;
 
-        unsafe { (self.get_screen_size)(self.this as *const _, &mut width, &mut height) };
+        unsafe { (self.get_screen_size)(self.this, &mut width, &mut height) };
 
         (width as i32, height as i32)
     }
 
     /// Gets the player's entity index for a given user ID
     pub fn get_player_for_user_id(&self, user_id: i32) -> i32 {
-        unsafe { (self.get_player_for_user_id)(self.this as *const _, user_id as c_int) as i32 }
+        unsafe { (self.get_player_for_user_id)(self.this, user_id as c_int) as i32 }
     }
 }

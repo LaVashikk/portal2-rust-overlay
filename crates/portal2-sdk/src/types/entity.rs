@@ -1,6 +1,6 @@
 use std::ffi::{CStr, c_char, c_int};
 use super::{Vector, QAngle, SendTable};
-use crate::platform::abi::{vfn, DTOR_SHIFT};
+use crate::platform::abi::{vcall, DTOR_SHIFT};
 
 /// A unique identifier for a networkable entity. It combines an entity index
 /// with a serial number to prevent stale handles from referring to new entities
@@ -42,32 +42,26 @@ impl IServerNetworkable {
     // VTable index 9: ~IServerNetworkable
     // Dtor is last here, so NO DTOR_SHIFT unlike IServerEntity below
 
-    /// Returns the ServerClass associated with this entity.
+    /// Returns the ServerClass associated with this entity
     pub fn get_server_class<'a>(&self) -> Option<&'a mut ServerClass> {
         unsafe {
-            let vtable = *(self as *const _ as *const *const usize);
-            let get_class: vfn!((*const IServerNetworkable) -> *mut ServerClass) = std::mem::transmute(vtable.add(1).read());
-            let ptr = get_class(self);
+            let ptr = vcall!(self, 1 => (*const IServerNetworkable) -> *mut ServerClass);
             if ptr.is_null() { None } else { Some(&mut *ptr) }
         }
     }
 
-    /// Returns the network slot (Edict) attached to this entity.
+    /// Returns the network slot (Edict) attached to this entity
     pub fn get_edict<'a>(&self) -> Option<&'a mut Edict> {
         unsafe {
-            let vtable = *(self as *const _ as *const *const usize);
-            let get_edict: vfn!((*const IServerNetworkable) -> *mut Edict) = std::mem::transmute(vtable.add(2).read());
-            let ptr = get_edict(self);
+            let ptr = vcall!(self, 2 => (*const IServerNetworkable) -> *mut Edict);
             if ptr.is_null() { None } else { Some(&mut *ptr) }
         }
     }
 
-    /// Returns the hardcoded C++ class name (e.g., "prop_dynamic").
+    /// Returns the hardcoded C++ class name (e.g., "prop_dynamic")
     pub fn get_class_name(&self) -> String {
         unsafe {
-            let vtable = *(self as *const _ as *const *const usize);
-            let get_name: vfn!((*const IServerNetworkable) -> *const c_char) = std::mem::transmute(vtable.add(3).read());
-            let ptr = get_name(self);
+            let ptr = vcall!(self, 3 => (*const IServerNetworkable) -> *const c_char);
             if ptr.is_null() { String::new() } else { CStr::from_ptr(ptr).to_string_lossy().into_owned() }
         }
     }
@@ -92,44 +86,34 @@ impl IServerEntity {
     //   7: GetModelName
     //   8: SetModelIndex
 
-    /// Returns the collision interface for this entity (bounding boxes, raycasts).
+    /// Returns the collision interface for this entity (bounding boxes, raycasts)
     pub fn get_collideable<'a>(&self) -> Option<&'a mut ICollideable> {
         unsafe {
-            let vtable = *(self as *const _ as *const *const usize);
-            let get_col: vfn!((*const IServerEntity) -> *mut ICollideable) = std::mem::transmute(vtable.add(3 + DTOR_SHIFT).read());
-            let ptr = get_col(self);
+            let ptr = vcall!(self, 3 + DTOR_SHIFT => (*const IServerEntity) -> *mut ICollideable);
             if ptr.is_null() { None } else { Some(&mut *ptr) }
         }
     }
 
-    /// Returns the networkable interface (allows getting Edicts and ServerClasses).
+    /// Returns the networkable interface (allows getting Edicts and ServerClasses)
     pub fn get_networkable<'a>(&self) -> Option<&'a mut IServerNetworkable> {
         unsafe {
-            let vtable = *(self as *const _ as *const *const usize);
-            let get_net: vfn!((*const IServerEntity) -> *mut IServerNetworkable) = std::mem::transmute(vtable.add(4 + DTOR_SHIFT).read());
-            let ptr = get_net(self);
+            let ptr = vcall!(self, 4 + DTOR_SHIFT => (*const IServerEntity) -> *mut IServerNetworkable);
             if ptr.is_null() { None } else { Some(&mut *ptr) }
         }
     }
 
-    /// Returns the entity handle, which contains the entity index.
+    /// Returns the entity handle, which contains the entity index
     pub fn get_handle(&self) -> CBaseHandle {
         unsafe {
-            let vtable = *(self as *const _ as *const *const usize);
             // Returns const CBaseHandle& (pointer!) - by-value breaks i386 SysV ABI
-            let get_handle: vfn!((*const IServerEntity) -> *const CBaseHandle) = std::mem::transmute(vtable.add(2 + DTOR_SHIFT).read());
-            let ptr = get_handle(self);
+            let ptr = vcall!(self, 2 + DTOR_SHIFT => (*const IServerEntity) -> *const CBaseHandle);
             if ptr.is_null() { CBaseHandle::default() } else { *ptr }
         }
     }
 
-    /// Returns the model index of this entity.
+    /// Returns the model index of this entity
     pub fn get_model_index(&self) -> i32 {
-        unsafe {
-            let vtable = *(self as *const _ as *const *const usize);
-            let get_idx: vfn!((*const IServerEntity) -> c_int) = std::mem::transmute(vtable.add(6 + DTOR_SHIFT).read());
-            get_idx(self)
-        }
+        unsafe { vcall!(self, 6 + DTOR_SHIFT => (*const IServerEntity) -> c_int) }
     }
 }
 

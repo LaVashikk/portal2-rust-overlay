@@ -1,28 +1,21 @@
 
-use crate::platform::abi::vfn;
+use crate::platform::abi::define_interface;
 
 #[repr(C)]
 pub struct InputContextT { _private: [u8; 0] }
 
 #[repr(C)] pub(crate) struct RawIInputStackSystem { _private: [u8; 0] }
 
-type FnPushInputContext = vfn!((this: *mut RawIInputStackSystem) -> *mut InputContextT);
-type FnEnableInputContext = vfn!((this: *mut RawIInputStackSystem, context: *mut InputContextT, enable: bool));
-type FnSetCursorVisible = vfn!((this: *mut RawIInputStackSystem, context: *mut InputContextT, enable: bool));
-type FnSetMouseCapture = vfn!((this: *mut RawIInputStackSystem, context: *mut InputContextT, enable: bool));
-type FnSetCursorPosition = vfn!((this: *mut RawIInputStackSystem, context: *mut InputContextT, x: i32, y: i32));
-type FnIsTopmostEnabledContext = vfn!((this: *mut RawIInputStackSystem, context: *mut InputContextT) -> bool);
-
-/// Represents an instance of the IInputStackSystem interface.
-pub struct IInputStackSystem {
-    pub(crate) this: *mut RawIInputStackSystem,
-
-    pub(crate) push_input_context: FnPushInputContext,
-    pub(crate) enable_input_context: FnEnableInputContext,
-    pub(crate) set_cursor_visible: FnSetCursorVisible,
-    pub(crate) set_mouse_capture: FnSetMouseCapture,
-    pub(crate) set_cursor_position: FnSetCursorPosition,
-    pub(crate) is_topmost_enabled_context: FnIsTopmostEnabledContext,
+define_interface! {
+    /// Represents an instance of the IInputStackSystem interface
+    pub struct IInputStackSystem(RawIInputStackSystem) slots IInputStackSystemSlots {
+        fn push_input_context() -> *mut InputContextT;
+        fn enable_input_context(context: *mut InputContextT, enable: bool);
+        fn set_cursor_visible(context: *mut InputContextT, enable: bool);
+        fn set_mouse_capture(context: *mut InputContextT, enable: bool);
+        fn set_cursor_position(context: *mut InputContextT, x: i32, y: i32);
+        fn is_topmost_enabled_context(context: *mut InputContextT) -> bool;
+    }
 }
 
 impl IInputStackSystem {

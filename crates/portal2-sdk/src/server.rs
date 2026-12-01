@@ -4,155 +4,155 @@ use std::ffi::{c_char, c_int, c_void, CStr, CString};
 use std::ptr;
 
 use crate::types::*;
-use crate::platform::abi::vfn;
+use crate::platform::abi::define_interface;
 
-pub struct IVEngineServer {
-    pub(crate) this: *mut c_void,
-
-    pub(crate) change_level: vfn!((this: *mut c_void, s1: *const c_char, s2: *const c_char)),
-    pub(crate) is_map_valid: vfn!((this: *mut c_void, filename: *const c_char) -> c_int),
-    pub(crate) is_dedicated_server: vfn!((this: *mut c_void) -> bool),
-    pub(crate) is_in_edit_mode: vfn!((this: *mut c_void) -> c_int),
-    pub(crate) get_launch_options: vfn!((this: *mut c_void) -> *mut KeyValues),
-    pub(crate) precache_model: vfn!((this: *mut c_void, s: *const c_char, preload: bool) -> c_int),
-    pub(crate) precache_sentence_file: vfn!((this: *mut c_void, s: *const c_char, preload: bool) -> c_int),
-    pub(crate) precache_decal: vfn!((this: *mut c_void, name: *const c_char, preload: bool) -> c_int),
-    pub(crate) precache_generic: vfn!((this: *mut c_void, s: *const c_char, preload: bool) -> c_int),
-    pub(crate) is_model_precached: vfn!((this: *mut c_void, s: *const c_char) -> bool),
-    pub(crate) is_decal_precached: vfn!((this: *mut c_void, s: *const c_char) -> bool),
-    pub(crate) is_generic_precached: vfn!((this: *mut c_void, s: *const c_char) -> bool),
-    pub(crate) get_cluster_for_origin: vfn!((this: *mut c_void, org: *const Vector) -> c_int),
-    pub(crate) get_pvs_for_cluster: vfn!((this: *mut c_void, cluster: c_int, outputpvslength: c_int, outputpvs: *mut u8) -> c_int),
-    pub(crate) check_origin_in_pvs: vfn!((this: *mut c_void, org: *const Vector, checkpvs: *const u8, checkpvssize: c_int) -> bool),
-    pub(crate) check_box_in_pvs: vfn!((this: *mut c_void, mins: *const Vector, maxs: *const Vector, checkpvs: *const u8, checkpvssize: c_int) -> bool),
-    pub(crate) get_player_user_id: vfn!((this: *mut c_void, e: *const Edict) -> c_int),
-    pub(crate) get_player_network_id_string: vfn!((this: *mut c_void, e: *const Edict) -> *const c_char),
-    pub(crate) is_user_id_in_use: vfn!((this: *mut c_void, user_id: c_int) -> bool),
-    pub(crate) get_loading_progress_for_user_id: vfn!((this: *mut c_void, user_id: c_int) -> c_int),
-    pub(crate) get_entity_count: vfn!((this: *mut c_void) -> c_int),
-    pub(crate) get_player_net_info: vfn!((this: *mut c_void, player_index: c_int) -> *mut INetChannelInfo),
-    pub(crate) create_edict: vfn!((this: *mut c_void, force_edict_index: c_int) -> *mut Edict),
-    pub(crate) remove_edict: vfn!((this: *mut c_void, e: *mut Edict)),
-    pub(crate) pv_alloc_ent_private_data: vfn!((this: *mut c_void, cb: c_int) -> *mut c_void),
-    pub(crate) free_ent_private_data: vfn!((this: *mut c_void, entity: *mut c_void)),
-    pub(crate) save_alloc_memory: vfn!((this: *mut c_void, num: usize, size: usize) -> *mut c_void),
-    pub(crate) save_free_memory: vfn!((this: *mut c_void, save_mem: *mut c_void)),
-    pub(crate) emit_ambient_sound: vfn!((this: *mut c_void, entindex: c_int, pos: *const Vector, samp: *const c_char, vol: f32, soundlevel: SoundLevelT, flags: c_int, pitch: c_int, delay: f32)),
-    pub(crate) fade_client_volume: vfn!((this: *mut c_void, edict: *const Edict, fade_percent: f32, fade_out_seconds: f32, hold_time: f32, fade_in_seconds: f32)),
-    pub(crate) sentence_group_pick: vfn!((this: *mut c_void, group_index: c_int, name: *mut c_char, name_buf_len: c_int) -> c_int),
-    pub(crate) sentence_group_pick_sequential: vfn!((this: *mut c_void, group_index: c_int, name: *mut c_char, name_buf_len: c_int, sentence_index: c_int, reset: c_int) -> c_int),
-    pub(crate) sentence_index_from_name: vfn!((this: *mut c_void, sentence_name: *const c_char) -> c_int),
-    pub(crate) sentence_name_from_index: vfn!((this: *mut c_void, sentence_index: c_int) -> *const c_char),
-    pub(crate) sentence_group_index_from_name: vfn!((this: *mut c_void, group_name: *const c_char) -> c_int),
-    pub(crate) sentence_group_name_from_index: vfn!((this: *mut c_void, group_index: c_int) -> *const c_char),
-    pub(crate) sentence_length: vfn!((this: *mut c_void, sentence_index: c_int) -> f32),
-    pub(crate) server_command: vfn!((this: *mut c_void, str: *const c_char)),
-    pub(crate) server_execute: vfn!((this: *mut c_void)),
-    pub(crate) client_command: unsafe extern "C" fn(this: *mut c_void, edict: *mut Edict, fmt: *const c_char, ...), // Variadic (cdecl)
-    pub(crate) light_style: vfn!((this: *mut c_void, style: c_int, val: *const c_char)),
-    pub(crate) static_decal: vfn!((this: *mut c_void, origin: *const Vector, decal_index: c_int, entity_index: c_int, model_index: c_int, lowpriority: bool)),
-    pub(crate) message_determine_multicast_recipients: vfn!((this: *mut c_void, usepas: bool, origin: *const Vector, playerbits: *mut CPlayerBitVec)),
-    pub(crate) entity_message_begin: vfn!((this: *mut c_void, ent_index: c_int, ent_class: *mut ServerClass, reliable: bool) -> *mut BfWrite),
-    pub(crate) user_message_begin: vfn!((this: *mut c_void, filter: *mut IRecipientFilter, msg_type: c_int, msg_name: *const c_char) -> *mut BfWrite),
-    pub(crate) message_end: vfn!((this: *mut c_void)),
-    pub(crate) client_printf: vfn!((this: *mut c_void, edict: *mut Edict, msg: *const c_char)),
-    pub(crate) con_nprintf: unsafe extern "C" fn(this: *mut c_void, pos: c_int, fmt: *const c_char, ...), // Variadic (cdecl)
-    // pub(crate) con_nxprintf: unsafe extern "C" fn(this: *mut c_void, info: *const ConNPrintS, fmt: *const c_char, ...), // Variadic (cdecl)
-    pub(crate) set_view: vfn!((this: *mut c_void, client: *const Edict, viewent: *const Edict)),
-    pub(crate) crosshair_angle: vfn!((this: *mut c_void, client: *const Edict, pitch: f32, yaw: f32)),
-    pub(crate) get_game_dir: vfn!((this: *mut c_void, buf: *mut c_char, maxlen: c_int)),
-    pub(crate) compare_file_time: vfn!((this: *mut c_void, filename1: *const c_char, filename2: *const c_char, compare: *mut c_int) -> c_int),
-    pub(crate) lock_network_string_tables: vfn!((this: *mut c_void, lock: bool) -> bool),
-    pub(crate) create_fake_client: vfn!((this: *mut c_void, netname: *const c_char) -> *mut Edict),
-    pub(crate) get_client_con_var_value: vfn!((this: *mut c_void, client_index: c_int, name: *const c_char) -> *const c_char),
-    pub(crate) parse_file: vfn!((this: *mut c_void, data: *const c_char, token: *mut c_char, maxlen: c_int) -> *const c_char),
-    pub(crate) copy_file: vfn!((this: *mut c_void, source: *const c_char, dest: *const c_char) -> bool),
-    pub(crate) reset_pvs: vfn!((this: *mut c_void, pvs: *mut u8, pvssize: c_int)),
-    pub(crate) add_origin_to_pvs: vfn!((this: *mut c_void, origin: *const Vector)),
-    pub(crate) set_area_portal_state: vfn!((this: *mut c_void, portal_number: c_int, is_open: c_int)),
-    pub(crate) playback_temp_entity: vfn!((this: *mut c_void, filter: *mut IRecipientFilter, delay: f32, sender: *const c_void, st: *const SendTable, class_id: c_int)),
-    pub(crate) check_headnode_visible: vfn!((this: *mut c_void, nodenum: c_int, pvs: *const u8, vissize: c_int) -> c_int),
-    pub(crate) check_areas_connected: vfn!((this: *mut c_void, area1: c_int, area2: c_int) -> c_int),
-    pub(crate) get_area: vfn!((this: *mut c_void, origin: *const Vector) -> c_int),
-    pub(crate) get_area_bits: vfn!((this: *mut c_void, area: c_int, bits: *mut u8, buflen: c_int)),
-    pub(crate) get_area_portal_plane: vfn!((this: *mut c_void, view_origin: *const Vector, portal_key: c_int, plane: *mut VPlane) -> bool),
-    pub(crate) load_game_state: vfn!((this: *mut c_void, map_name: *const c_char, create_players: bool) -> bool),
-    pub(crate) load_adjacent_ents: vfn!((this: *mut c_void, old_level: *const c_char, landmark_name: *const c_char)),
-    pub(crate) clear_save_dir: vfn!((this: *mut c_void)),
-    pub(crate) get_map_entities_string: vfn!((this: *mut c_void) -> *const c_char),
-    pub(crate) text_message_get: vfn!((this: *mut c_void, name: *const c_char) -> *mut ClientTextMessage),
-    pub(crate) log_print: vfn!((this: *mut c_void, msg: *const c_char)),
-    pub(crate) is_log_enabled: vfn!((this: *mut c_void) -> bool),
-    pub(crate) build_entity_cluster_list: vfn!((this: *mut c_void, edict: *mut Edict, pvs_info: *mut PVSInfoT)),
-    pub(crate) solid_moved: vfn!((this: *mut c_void, solid_ent: *mut Edict, solid_collide: *mut ICollideable, prev_abs_origin: *const Vector, bounds_only: bool)),
-    pub(crate) trigger_moved: vfn!((this: *mut c_void, trigger_ent: *mut Edict, bounds_only: bool)),
-    pub(crate) create_spatial_partition: vfn!((this: *mut c_void, worldmin: *const Vector, worldmax: *const Vector) -> *mut ISpatialPartition),
-    pub(crate) destroy_spatial_partition: vfn!((this: *mut c_void, partition: *mut ISpatialPartition)),
-    pub(crate) draw_map_to_scratch_pad: vfn!((this: *mut c_void, pad: *mut IScratchPad3D, flags: u32)),
-    pub(crate) get_entity_transmit_bits_for_client: vfn!((this: *mut c_void, client_index: c_int) -> *const CBitVec),
-    pub(crate) is_paused: vfn!((this: *mut c_void) -> bool),
-    pub(crate) get_timescale: vfn!((this: *mut c_void) -> f32),
-    pub(crate) force_exact_file: vfn!((this: *mut c_void, s: *const c_char)),
-    pub(crate) force_model_bounds: vfn!((this: *mut c_void, s: *const c_char, mins: *const Vector, maxs: *const Vector)),
-    pub(crate) clear_save_dir_after_client_load: vfn!((this: *mut c_void)),
-    pub(crate) set_fake_client_con_var_value: vfn!((this: *mut c_void, entity: *mut Edict, cvar: *const c_char, value: *const c_char)),
-    pub(crate) force_simple_material: vfn!((this: *mut c_void, s: *const c_char)),
-    pub(crate) is_in_commentary_mode: vfn!((this: *mut c_void) -> c_int),
-    pub(crate) is_level_main_menu_background: vfn!((this: *mut c_void) -> bool),
-    pub(crate) set_area_portal_states: vfn!((this: *mut c_void, portal_numbers: *const c_int, is_open: *const c_int, n_portals: c_int)),
-    pub(crate) notify_edict_flags_change: vfn!((this: *mut c_void, edict_index: c_int)),
-    pub(crate) get_prev_check_transmit_info: vfn!((this: *mut c_void, player_edict: *mut Edict) -> *const CCheckTransmitInfo),
-    pub(crate) get_shared_edict_change_info: vfn!((this: *mut c_void) -> *mut CSharedEdictChangeInfo),
-    pub(crate) allow_immediate_edict_reuse: vfn!((this: *mut c_void)),
-    pub(crate) is_internal_build: vfn!((this: *mut c_void) -> bool),
-    pub(crate) get_change_accessor: vfn!((this: *mut c_void, edict: *const Edict) -> *mut IChangeInfoAccessor),
-    pub(crate) get_most_recently_loaded_file_name: vfn!((this: *mut c_void) -> *const c_char),
-    pub(crate) get_save_file_name: vfn!((this: *mut c_void) -> *const c_char),
-    pub(crate) clean_up_entity_cluster_list: vfn!((this: *mut c_void, pvs_info: *mut PVSInfoT)),
-    pub(crate) get_app_id: vfn!((this: *mut c_void) -> c_int),
-    pub(crate) is_low_violence: vfn!((this: *mut c_void) -> bool),
-    pub(crate) is_any_client_low_violence: vfn!((this: *mut c_void) -> bool),
-    pub(crate) start_query_cvar_value: vfn!((this: *mut c_void, player_entity: *mut Edict, name: *const c_char) -> QueryCvarCookieT),
-    pub(crate) insert_server_command: vfn!((this: *mut c_void, str: *const c_char)),
-    pub(crate) get_player_info: vfn!((this: *mut c_void, ent_num: c_int, pinfo: *mut PlayerInfo) -> bool),
-    pub(crate) is_client_fully_authenticated: vfn!((this: *mut c_void, edict: *mut Edict) -> bool),
-    pub(crate) set_dedicated_server_benchmark_mode: vfn!((this: *mut c_void, benchmark_mode: bool)),
-    pub(crate) is_split_screen_player: vfn!((this: *mut c_void, ent_num: c_int) -> bool),
-    pub(crate) get_split_screen_player_attach_to_edict: vfn!((this: *mut c_void, ent_num: c_int) -> *mut Edict),
-    pub(crate) get_num_split_screen_users_attached_to_edict: vfn!((this: *mut c_void, ent_num: c_int) -> c_int),
-    pub(crate) get_split_screen_player_for_edict: vfn!((this: *mut c_void, ent_num: c_int, slot: c_int) -> *mut Edict),
-    pub(crate) is_override_load_game_ents_on: vfn!((this: *mut c_void) -> bool),
-    pub(crate) force_flush_entity: vfn!((this: *mut c_void, entity_index: c_int)),
-    pub(crate) get_single_player_shared_memory_space: vfn!((this: *mut c_void, name: *const c_char, ent_num: c_int) -> *mut ISPSharedMemory),
-    pub(crate) alloc_level_static_data: vfn!((this: *mut c_void, bytes: usize) -> *mut c_void),
-    pub(crate) get_cluster_count: vfn!((this: *mut c_void) -> c_int),
-    pub(crate) get_all_cluster_bounds: vfn!((this: *mut c_void, bbox_list: *mut BBoxT, max_bbox: c_int) -> c_int),
-    pub(crate) is_creating_reslist: vfn!((this: *mut c_void) -> bool),
-    pub(crate) is_creating_xbox_reslist: vfn!((this: *mut c_void) -> bool),
-    pub(crate) is_dedicated_server_for_xbox: vfn!((this: *mut c_void) -> bool),
-    pub(crate) pause: vfn!((this: *mut c_void, pause: bool, force: bool)),
-    pub(crate) set_timescale: vfn!((this: *mut c_void, timescale: f32)),
-    pub(crate) set_gamestats_data: vfn!((this: *mut c_void, gamestats_data: *mut CGamestatsData)),
-    pub(crate) get_gamestats_data: vfn!((this: *mut c_void) -> *mut CGamestatsData),
-    pub(crate) get_client_steam_id: vfn!((this: *mut c_void, player_edict: *const Edict) -> *const CSteamID),
-    pub(crate) get_game_server_steam_id: vfn!((this: *mut c_void) -> *const CSteamID),
-    pub(crate) host_validate_session: vfn!((this: *mut c_void)),
-    pub(crate) refresh_screen_if_necessary: vfn!((this: *mut c_void)),
-    pub(crate) has_paintmap: vfn!((this: *mut c_void) -> bool),
-    pub(crate) sphere_paint_surface: vfn!((this: *mut c_void, model: *const ModelT, pos: *const Vector, paint_type: u8, radius: f32, alpha: f32) -> bool),
-    pub(crate) sphere_trace_paint_surface: vfn!((this: *mut c_void, model: *const ModelT, pos: *const Vector, dir: *const Vector, radius: f32, paint_types: *mut CUtlVector)),
-    pub(crate) remove_all_paint: vfn!((this: *mut c_void)),
-    pub(crate) paint_all_surfaces: vfn!((this: *mut c_void, paint_type: u8)),
-    pub(crate) remove_paint: vfn!((this: *mut c_void, model: *const ModelT)),
-    pub(crate) client_command_key_values: vfn!((this: *mut c_void, edict: *mut Edict, command: *mut KeyValues)),
-    pub(crate) get_client_xuid: vfn!((this: *mut c_void, player_edict: *const Edict) -> u64),
-    pub(crate) is_active_app: vfn!((this: *mut c_void) -> bool),
-    pub(crate) set_no_clip_enabled: vfn!((this: *mut c_void, enabled: bool)),
-    pub(crate) get_paintmap_data_rle: vfn!((this: *mut c_void, mapdata: *mut CUtlVector)),
-    pub(crate) load_paintmap_data_rle: vfn!((this: *mut c_void, mapdata: *mut CUtlVector)),
-    pub(crate) send_paintmap_data_to_client: vfn!((this: *mut c_void, edict: *mut Edict)),
-    pub(crate) get_latency_for_choreo_sounds: vfn!((this: *mut c_void) -> f32),
-    pub(crate) get_client_cross_play_platform: vfn!((this: *mut c_void, client_index: c_int) -> c_int),
+define_interface! {
+    pub struct IVEngineServer(c_void) slots IVEngineServerSlots {
+        fn change_level(s1: *const c_char, s2: *const c_char);
+        fn is_map_valid(filename: *const c_char) -> c_int;
+        fn is_dedicated_server() -> bool;
+        fn is_in_edit_mode() -> c_int;
+        fn get_launch_options() -> *mut KeyValues;
+        fn precache_model(s: *const c_char, preload: bool) -> c_int;
+        fn precache_sentence_file(s: *const c_char, preload: bool) -> c_int;
+        fn precache_decal(name: *const c_char, preload: bool) -> c_int;
+        fn precache_generic(s: *const c_char, preload: bool) -> c_int;
+        fn is_model_precached(s: *const c_char) -> bool;
+        fn is_decal_precached(s: *const c_char) -> bool;
+        fn is_generic_precached(s: *const c_char) -> bool;
+        fn get_cluster_for_origin(org: *const Vector) -> c_int;
+        fn get_pvs_for_cluster(cluster: c_int, outputpvslength: c_int, outputpvs: *mut u8) -> c_int;
+        fn check_origin_in_pvs(org: *const Vector, checkpvs: *const u8, checkpvssize: c_int) -> bool;
+        fn check_box_in_pvs(mins: *const Vector, maxs: *const Vector, checkpvs: *const u8, checkpvssize: c_int) -> bool;
+        fn get_player_user_id(e: *const Edict) -> c_int;
+        fn get_player_network_id_string(e: *const Edict) -> *const c_char;
+        fn is_user_id_in_use(user_id: c_int) -> bool;
+        fn get_loading_progress_for_user_id(user_id: c_int) -> c_int;
+        fn get_entity_count() -> c_int;
+        fn get_player_net_info(player_index: c_int) -> *mut INetChannelInfo;
+        fn create_edict(force_edict_index: c_int) -> *mut Edict;
+        fn remove_edict(e: *mut Edict);
+        fn pv_alloc_ent_private_data(cb: c_int) -> *mut c_void;
+        fn free_ent_private_data(entity: *mut c_void);
+        fn save_alloc_memory(num: usize, size: usize) -> *mut c_void;
+        fn save_free_memory(save_mem: *mut c_void);
+        fn emit_ambient_sound(entindex: c_int, pos: *const Vector, samp: *const c_char, vol: f32, soundlevel: SoundLevelT, flags: c_int, pitch: c_int, delay: f32);
+        fn fade_client_volume(edict: *const Edict, fade_percent: f32, fade_out_seconds: f32, hold_time: f32, fade_in_seconds: f32);
+        fn sentence_group_pick(group_index: c_int, name: *mut c_char, name_buf_len: c_int) -> c_int;
+        fn sentence_group_pick_sequential(group_index: c_int, name: *mut c_char, name_buf_len: c_int, sentence_index: c_int, reset: c_int) -> c_int;
+        fn sentence_index_from_name(sentence_name: *const c_char) -> c_int;
+        fn sentence_name_from_index(sentence_index: c_int) -> *const c_char;
+        fn sentence_group_index_from_name(group_name: *const c_char) -> c_int;
+        fn sentence_group_name_from_index(group_index: c_int) -> *const c_char;
+        fn sentence_length(sentence_index: c_int) -> f32;
+        fn server_command(str: *const c_char);
+        fn server_execute();
+        cdecl client_command(edict: *mut Edict, fmt: *const c_char, ...);
+        fn light_style(style: c_int, val: *const c_char);
+        fn static_decal(origin: *const Vector, decal_index: c_int, entity_index: c_int, model_index: c_int, lowpriority: bool);
+        fn message_determine_multicast_recipients(usepas: bool, origin: *const Vector, playerbits: *mut CPlayerBitVec);
+        fn entity_message_begin(ent_index: c_int, ent_class: *mut ServerClass, reliable: bool) -> *mut BfWrite;
+        fn user_message_begin(filter: *mut IRecipientFilter, msg_type: c_int, msg_name: *const c_char) -> *mut BfWrite;
+        fn message_end();
+        fn client_printf(edict: *mut Edict, msg: *const c_char);
+        cdecl con_nprintf(pos: c_int, fmt: *const c_char, ...);
+        // cdecl con_nxprintf(info: *const ConNPrintS, fmt: *const c_char, ...);
+        fn set_view(client: *const Edict, viewent: *const Edict);
+        fn crosshair_angle(client: *const Edict, pitch: f32, yaw: f32);
+        fn get_game_dir(buf: *mut c_char, maxlen: c_int);
+        fn compare_file_time(filename1: *const c_char, filename2: *const c_char, compare: *mut c_int) -> c_int;
+        fn lock_network_string_tables(lock: bool) -> bool;
+        fn create_fake_client(netname: *const c_char) -> *mut Edict;
+        fn get_client_con_var_value(client_index: c_int, name: *const c_char) -> *const c_char;
+        fn parse_file(data: *const c_char, token: *mut c_char, maxlen: c_int) -> *const c_char;
+        fn copy_file(source: *const c_char, dest: *const c_char) -> bool;
+        fn reset_pvs(pvs: *mut u8, pvssize: c_int);
+        fn add_origin_to_pvs(origin: *const Vector);
+        fn set_area_portal_state(portal_number: c_int, is_open: c_int);
+        fn playback_temp_entity(filter: *mut IRecipientFilter, delay: f32, sender: *const c_void, st: *const SendTable, class_id: c_int);
+        fn check_headnode_visible(nodenum: c_int, pvs: *const u8, vissize: c_int) -> c_int;
+        fn check_areas_connected(area1: c_int, area2: c_int) -> c_int;
+        fn get_area(origin: *const Vector) -> c_int;
+        fn get_area_bits(area: c_int, bits: *mut u8, buflen: c_int);
+        fn get_area_portal_plane(view_origin: *const Vector, portal_key: c_int, plane: *mut VPlane) -> bool;
+        fn load_game_state(map_name: *const c_char, create_players: bool) -> bool;
+        fn load_adjacent_ents(old_level: *const c_char, landmark_name: *const c_char);
+        fn clear_save_dir();
+        fn get_map_entities_string() -> *const c_char;
+        fn text_message_get(name: *const c_char) -> *mut ClientTextMessage;
+        fn log_print(msg: *const c_char);
+        fn is_log_enabled() -> bool;
+        fn build_entity_cluster_list(edict: *mut Edict, pvs_info: *mut PVSInfoT);
+        fn solid_moved(solid_ent: *mut Edict, solid_collide: *mut ICollideable, prev_abs_origin: *const Vector, bounds_only: bool);
+        fn trigger_moved(trigger_ent: *mut Edict, bounds_only: bool);
+        fn create_spatial_partition(worldmin: *const Vector, worldmax: *const Vector) -> *mut ISpatialPartition;
+        fn destroy_spatial_partition(partition: *mut ISpatialPartition);
+        fn draw_map_to_scratch_pad(pad: *mut IScratchPad3D, flags: u32);
+        fn get_entity_transmit_bits_for_client(client_index: c_int) -> *const CBitVec;
+        fn is_paused() -> bool;
+        fn get_timescale() -> f32;
+        fn force_exact_file(s: *const c_char);
+        fn force_model_bounds(s: *const c_char, mins: *const Vector, maxs: *const Vector);
+        fn clear_save_dir_after_client_load();
+        fn set_fake_client_con_var_value(entity: *mut Edict, cvar: *const c_char, value: *const c_char);
+        fn force_simple_material(s: *const c_char);
+        fn is_in_commentary_mode() -> c_int;
+        fn is_level_main_menu_background() -> bool;
+        fn set_area_portal_states(portal_numbers: *const c_int, is_open: *const c_int, n_portals: c_int);
+        fn notify_edict_flags_change(edict_index: c_int);
+        fn get_prev_check_transmit_info(player_edict: *mut Edict) -> *const CCheckTransmitInfo;
+        fn get_shared_edict_change_info() -> *mut CSharedEdictChangeInfo;
+        fn allow_immediate_edict_reuse();
+        fn is_internal_build() -> bool;
+        fn get_change_accessor(edict: *const Edict) -> *mut IChangeInfoAccessor;
+        fn get_most_recently_loaded_file_name() -> *const c_char;
+        fn get_save_file_name() -> *const c_char;
+        fn clean_up_entity_cluster_list(pvs_info: *mut PVSInfoT);
+        fn get_app_id() -> c_int;
+        fn is_low_violence() -> bool;
+        fn is_any_client_low_violence() -> bool;
+        fn start_query_cvar_value(player_entity: *mut Edict, name: *const c_char) -> QueryCvarCookieT;
+        fn insert_server_command(str: *const c_char);
+        fn get_player_info(ent_num: c_int, pinfo: *mut PlayerInfo) -> bool;
+        fn is_client_fully_authenticated(edict: *mut Edict) -> bool;
+        fn set_dedicated_server_benchmark_mode(benchmark_mode: bool);
+        fn is_split_screen_player(ent_num: c_int) -> bool;
+        fn get_split_screen_player_attach_to_edict(ent_num: c_int) -> *mut Edict;
+        fn get_num_split_screen_users_attached_to_edict(ent_num: c_int) -> c_int;
+        fn get_split_screen_player_for_edict(ent_num: c_int, slot: c_int) -> *mut Edict;
+        fn is_override_load_game_ents_on() -> bool;
+        fn force_flush_entity(entity_index: c_int);
+        fn get_single_player_shared_memory_space(name: *const c_char, ent_num: c_int) -> *mut ISPSharedMemory;
+        fn alloc_level_static_data(bytes: usize) -> *mut c_void;
+        fn get_cluster_count() -> c_int;
+        fn get_all_cluster_bounds(bbox_list: *mut BBoxT, max_bbox: c_int) -> c_int;
+        fn is_creating_reslist() -> bool;
+        fn is_creating_xbox_reslist() -> bool;
+        fn is_dedicated_server_for_xbox() -> bool;
+        fn pause(pause: bool, force: bool);
+        fn set_timescale(timescale: f32);
+        fn set_gamestats_data(gamestats_data: *mut CGamestatsData);
+        fn get_gamestats_data() -> *mut CGamestatsData;
+        fn get_client_steam_id(player_edict: *const Edict) -> *const CSteamID;
+        fn get_game_server_steam_id() -> *const CSteamID;
+        fn host_validate_session();
+        fn refresh_screen_if_necessary();
+        fn has_paintmap() -> bool;
+        fn sphere_paint_surface(model: *const ModelT, pos: *const Vector, paint_type: u8, radius: f32, alpha: f32) -> bool;
+        fn sphere_trace_paint_surface(model: *const ModelT, pos: *const Vector, dir: *const Vector, radius: f32, paint_types: *mut CUtlVector);
+        fn remove_all_paint();
+        fn paint_all_surfaces(paint_type: u8);
+        fn remove_paint(model: *const ModelT);
+        fn client_command_key_values(edict: *mut Edict, command: *mut KeyValues);
+        fn get_client_xuid(player_edict: *const Edict) -> u64;
+        fn is_active_app() -> bool;
+        fn set_no_clip_enabled(enabled: bool);
+        fn get_paintmap_data_rle(mapdata: *mut CUtlVector);
+        fn load_paintmap_data_rle(mapdata: *mut CUtlVector);
+        fn send_paintmap_data_to_client(edict: *mut Edict);
+        fn get_latency_for_choreo_sounds() -> f32;
+        fn get_client_cross_play_platform(client_index: c_int) -> c_int;
+    }
 }
 
 impl IVEngineServer {
@@ -610,7 +610,9 @@ impl IVEngineServer {
         unsafe { (self.is_log_enabled)(self.this) }
     }
 
-    /// Build PVS cluster list for an entity.
+    /// Build PVS cluster list for an entity
+    ///
+    /// Don't move `pvs_info` until [`clean_up_entity_cluster_list`](Self::clean_up_entity_cluster_list) - the engine stores a pointer into it
     pub fn build_entity_cluster_list(&self, edict: &mut Edict, pvs_info: &mut PVSInfoT) {
         unsafe { (self.build_entity_cluster_list)(self.this, edict as *mut _, pvs_info as *mut _) }
     }

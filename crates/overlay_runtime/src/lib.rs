@@ -214,8 +214,8 @@ impl UiManager {
             if ui_demands_cursor {
                 log::debug!("Grabbing input from game.");
                 input_stack_system.enable_input_context(ctx, true);
-                input_stack_system.set_cursor_visible(ctx, false);
-                input_stack_system.set_mouse_capture(ctx, true);
+                input_stack_system.set_cursor_visible(ctx, true);
+                input_stack_system.set_mouse_capture(ctx, false);
             } else {
                 log::debug!("Releasing mouse to game.");
                 input_stack_system.enable_input_context(ctx, false);

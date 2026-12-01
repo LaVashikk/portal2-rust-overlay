@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::ffi::{c_char, c_void, CStr};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{OnceLock, RwLock};
-use crate::platform::abi::{vfn, vfn_impl, VTable};
+use crate::platform::abi::{define_interface, vfn, vfn_impl, VTable};
 
 /// A unique ID for a registered listener. Use this to unregister later.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -96,9 +96,17 @@ vfn_impl! {
         }
     }
 
-    fn master_listener_destructor(_this: *mut c_void, _flags: i32) {}
-
     fn master_listener_get_debug_id(_this: *mut c_void) -> i32 { 42 }
+}
+
+#[cfg(target_os = "windows")]
+vfn_impl! {
+    fn master_listener_destructor(_this: *mut c_void, _flags: u32) -> *mut c_void { _this }
+}
+
+#[cfg(not(target_os = "windows"))]
+vfn_impl! {
+    fn master_listener_destructor(_this: *mut c_void) {}
 }
 
 #[repr(C)]
@@ -118,10 +126,13 @@ impl IGameEvent {
 
 #[repr(C)]
 struct IGameEventVtable {
-    // Leading virtual dtor: Itanium stores both the complete and deleting variants
+    // Leading virtual dtor: Itanium splits it into complete + deleting (just `this`), MSVC has one scalar deleting dtor
     #[cfg(not(target_os = "windows"))]
-    destructor_complete: vfn!((this: *mut c_void, flags: i32)),
-    destructor: vfn!((this: *mut c_void, flags: i32)),
+    destructor_complete: vfn!((this: *mut c_void)),
+    #[cfg(not(target_os = "windows"))]
+    destructor: vfn!((this: *mut c_void)),
+    #[cfg(target_os = "windows")]
+    destructor: vfn!((this: *mut c_void, flags: u32) -> *mut c_void),
     get_name: vfn!((this: *mut c_void) -> *const c_char),
     is_reliable: vfn!((this: *mut c_void) -> bool),
     is_local: vfn!((this: *mut c_void) -> bool),
@@ -138,12 +149,15 @@ struct IGameEventVtable {
     set_string: vfn!((this: *mut c_void, key_name: *const c_char, val: *const c_char)),
 }
 
-#[repr(C)]
-pub struct IGameEventManager2 {
-    pub(crate) this: *mut c_void,
-    pub(crate) add_listener: vfn!((this: *mut c_void, listener: *mut c_void, name: *const c_char, server_side: bool) -> bool),
-    pub(crate) remove_listener: vfn!((this: *mut c_void, listener: *mut c_void)),
-    pub(crate) listener: *mut MasterListener,
+define_interface! {
+    #[repr(C)]
+    pub struct IGameEventManager2(c_void) slots IGameEventManager2Slots {
+        fn add_listener(listener: *mut c_void, name: *const c_char, server_side: bool) -> bool;
+        fn remove_listener(listener: *mut c_void);
+    }
+    extra {
+        pub(crate) listener: *mut MasterListener,
+    }
 }
 
 impl IGameEventManager2 {
@@ -196,8 +210,11 @@ impl IGameEventManager2 {
 #[repr(C)]
 struct IGameEventListener2Vtable {
     #[cfg(not(target_os = "windows"))]
-    pub destructor_complete: vfn!((this: *mut c_void, flags: i32)),
-    pub destructor: vfn!((this: *mut c_void, flags: i32)),
+    pub destructor_complete: vfn!((this: *mut c_void)),
+    #[cfg(not(target_os = "windows"))]
+    pub destructor: vfn!((this: *mut c_void)),
+    #[cfg(target_os = "windows")]
+    pub destructor: vfn!((this: *mut c_void, flags: u32) -> *mut c_void),
     pub fire_game_event: vfn!((this: *mut c_void, event: *mut IGameEvent)),
     pub get_event_debug_id: vfn!((this: *mut c_void) -> i32),
 }

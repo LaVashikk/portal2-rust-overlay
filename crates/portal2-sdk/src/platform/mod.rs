@@ -5,14 +5,8 @@
 //! where our own binary sits on disk. The rest of the SDK talks to the engine
 //! through plain pointers and is platform-agnostic.
 //!
-//! The Windows build (the one everyone actually plays, natively or through Proton)
-//! is fully supported. The native Linux build is a work in progress - this layer
-//! already works there, but [`crate::Engine::initialize`] does not: it still
-//! resolves functions through Windows-only byte signatures (vtable layouts are
-//! already platform-aware).
-//!
-//! Both builds of Portal 2 are 32-bit; the structure layouts in [`crate::types`]
-//! assume `target_pointer_width = "32"`.
+//! Both the Windows build (natively or through Proton) and the native Linux build are supported.
+//! Both are 32-bit; the structure layouts in [`crate::types`] assume `target_pointer_width = "32"`
 
 pub(crate) mod abi;
 
@@ -73,8 +67,7 @@ impl Module {
 
 /// The address range a module's code is mapped at, as `(base, size)`.
 ///
-/// Intended for signature scanning, so it covers the executable part of the module
-/// and nothing else - do not treat it as the full mapped image.
+/// Covers the executable part of the module only - don't treat it as the full mapped image
 ///
 /// Returns `None` if the module is not currently loaded. `server` in particular is
 /// absent until a map has been loaded.

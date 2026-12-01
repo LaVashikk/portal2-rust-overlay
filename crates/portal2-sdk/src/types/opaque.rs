@@ -9,7 +9,19 @@ use std::ffi::c_int;
 #[repr(C)] pub struct IMaterialSystem { _private: [u8; 0] }
 #[repr(C)] pub struct IAchievementMgr { _private: [u8; 0] }
 #[repr(C)] pub struct IRecipientFilter { _private: [u8; 0] }
-#[repr(C)] pub struct PVSInfoT { _private: [u8; 0] }
+/// Engine-side PVS cluster list, 0x20 bytes (`BuildEntityClusterList` fills it)
+///
+/// Don't move this value between `build_entity_cluster_list` and `clean_up_entity_cluster_list` - the engine stores a pointer to its inline cluster array at `+0x18`
+#[repr(C, align(4))]
+pub struct PVSInfoT {
+    _storage: [u8; 0x20],
+}
+
+impl Default for PVSInfoT {
+    fn default() -> Self {
+        Self { _storage: [0; 0x20] }
+    }
+}
 #[repr(C)] pub struct ISPSharedMemory { _private: [u8; 0] }
 
 pub type QueryCvarCookieT = c_int;

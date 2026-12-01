@@ -15,8 +15,8 @@
 //! from feeding back into our own listener.
 //!
 //! Only `tier0` is needed, so this works before (and independently of)
-//! [`Engine::initialize`](crate::Engine::initialize) - including on the native
-//! Linux build, where engine initialization currently bails out.
+//! [`Engine::initialize`](crate::Engine::initialize), on both the Windows and
+//! native Linux builds.
 //!
 //! ```rust,no_run
 //! use portal2_sdk::logging::{self, Severity};

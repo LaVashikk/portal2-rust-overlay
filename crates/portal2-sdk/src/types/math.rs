@@ -185,4 +185,16 @@ pub struct BBoxT {
     pub maxs: Vector,
 }
 
-#[repr(C)] pub struct VPlane { _private: [u8; 0] }
+/// Plane: unit normal + distance from origin (16 bytes, `normal @ 0`, `dist @ 12`)
+#[repr(C)]
+#[derive(Default, Debug, Clone, Copy)]
+pub struct VPlane {
+    pub normal: Vector,
+    pub dist: f32,
+}
+
+const _: () = {
+    assert!(std::mem::size_of::<VPlane>() == 16);
+    assert!(std::mem::offset_of!(VPlane, normal) == 0);
+    assert!(std::mem::offset_of!(VPlane, dist) == 12);
+};

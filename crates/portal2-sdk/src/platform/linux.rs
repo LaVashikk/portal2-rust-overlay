@@ -82,7 +82,16 @@ pub(super) unsafe fn find_export(module: Module, symbol: &CStr) -> *mut c_void {
         return std::ptr::null_mut();
     };
 
-    let Ok(path) = CString::new(object.path.as_os_str().as_bytes()) else {
+    // dl_iterate_phdr gives whatever path the .so was opened with, which goes stale once Source chdirs
+    let path = match object.path.as_os_str().as_bytes() {
+        bytes if bytes.first() == Some(&b'/') => Some(object.path.clone()),
+        _ => absolute_object_path(object.text_base as *mut c_void),
+    };
+    let Some(path) = path else {
+        log::error!("Failed to resolve an absolute path of {:?}", module);
+        return std::ptr::null_mut();
+    };
+    let Ok(path) = CString::new(path.as_os_str().as_bytes()) else {
         return std::ptr::null_mut();
     };
 
@@ -147,7 +156,9 @@ fn absolute_object_path(base: *mut c_void) -> Option<PathBuf> {
         let _offset = fields.next()?;
         let _dev = fields.next()?;
         let _inode = fields.next()?;
-        let path = fields.next()?.trim_end_matches(" (deleted)");
+        // The kernel pads the pathname column with spaces
+        let path = fields.next()?.trim();
+        let path = path.strip_suffix(" (deleted)").unwrap_or(path);
 
         (start <= base && base < end && path.starts_with('/')).then(|| PathBuf::from(path))
     })
@@ -165,6 +176,11 @@ mod tests {
         assert!(libc.text_size > 0);
         assert!(libc.path.is_absolute(), "got {:?}", libc.path);
         assert_eq!(libc.path.file_name().unwrap(), "libc.so.6");
+
+        // The maps pathname column is space-padded, so this only works if trimmed
+        let mapped = absolute_object_path(libc.text_base as *mut c_void).expect("libc is in /proc/self/maps");
+        assert!(mapped.is_absolute(), "got {:?}", mapped);
+        assert_eq!(mapped.file_name().unwrap(), "libc.so.6");
     }
 
     #[test]

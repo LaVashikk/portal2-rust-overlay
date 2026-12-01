@@ -2,22 +2,22 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Rust](https://img.shields.io/badge/rust-%23000000.svg?style=flat&logo=rust&logoColor=white)](https://www.rust-lang.org/)
-[![Platform](https://img.shields.io/badge/platform-Windows%20x86-blue)](https://www.microsoft.com/windows)
+[![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20x86-blue)](https://www.microsoft.com/windows)
 [![Source Engine](https://img.shields.io/badge/Source%20Engine-Compatible-orange)](https://developer.valvesoftware.com/wiki/Source)
 
 A safe, ergonomic, and powerful Rust SDK designed specifically for Portal 2 modding and server plugin development. 
 
-Building upon the foundation of our earlier project, [source-plugin-rs](https://github.com/LaVashikk/source-plugin-rs), this crate takes Rust plugin development to the next level by completely eliminating the dreaded "C++ header hell" and complex FFI generation. Instead of linking against massive Valve C++ SDKs, this framework uses **dynamic memory signature scanning** and interface extraction to talk to the Source Engine natively and safely from Rust.
+Building upon the foundation of our earlier project, [source-plugin-rs](https://github.com/LaVashikk/source-plugin-rs), this crate takes Rust plugin development to the next level by completely eliminating the dreaded "C++ header hell" and complex FFI generation. Instead of linking against massive Valve C++ SDKs, this framework resolves interfaces through their `CreateInterface` factories and calls methods by **absolute vtable slot** to talk to the Source Engine natively and safely from Rust.
 
 ## ⚠️ Important Requirements
 
-* **32-Bit (x86) Architecture:** The Source Engine (Portal 2) is a 32-bit application. You **must** compile your projects using the `i686-pc-windows-msvc` or `i686-pc-windows-gnu` Rust targets.
+* **32-Bit (x86) Architecture:** The Source Engine (Portal 2) is a 32-bit application. You **must** compile your projects using the `i686-pc-windows-msvc`, `i686-pc-windows-gnu`, or `i686-unknown-linux-gnu` Rust targets.
 * **Windows build of the game:** Fully supported, whether run natively or through Proton.
-* **Native Linux build:** Work in progress. The crate compiles for `i686-unknown-linux-gnu` and the loader layer (`platform`) is implemented, but `Engine::initialize()` still depends on Windows-only byte signatures, so it returns an error there for now.
+* **Native Linux build:** Fully supported. Method slots account for the Itanium ABI (the destructor pair and GCC's overload ordering).
 
 ## Core Features
 
-* **No C++ Bindings:** All engine interfaces are retrieved at runtime via signature scanning and vtable indexing. Zero C++ headers required.
+* **No C++ Bindings:** All engine interfaces are retrieved at runtime via `CreateInterface` and indexed by vtable slot. Zero C++ headers and no byte-signature scanning required.
 * **Idiomatic Rust API:** We wrap raw pointers and unsafe C strings into safe, ergonomic Rust types (`Option`, `String`, standard Rust iterators).
 * **Entity Management (`IServerTools`):** Iterate over entities, query KeyValues, manipulate properties, and spawn objects dynamically.
 * **Game Event Listeners:** Safely hook into `IGameEventManager2` using standard Rust closures.
@@ -30,13 +30,13 @@ Add the SDK to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-portal2-sdk = "0.1.0"
+portal2-sdk = "1.1.0"
 ```
 
-Ensure your `.cargo/config.toml` is set up to build for 32-bit Windows:
+Ensure your `.cargo/config.toml` is set up to build for the game's platform:
 ```toml
 [build]
-target = "i686-pc-windows-msvc" # or i686-pc-windows-gnu
+target = "i686-pc-windows-msvc" # or i686-pc-windows-gnu / i686-unknown-linux-gnu
 ```
 
 ## Usage Examples
@@ -44,7 +44,7 @@ target = "i686-pc-windows-msvc" # or i686-pc-windows-gnu
 Here is a glimpse of how easy it is to interact with Portal 2 using this SDK.
 
 ### 1. Initialization
-The engine must be initialized once. This step scans memory for signatures and resolves all internal pointers.
+The engine must be initialized once. This step asks each module's `CreateInterface` factory for its interfaces and resolves every method from its vtable.
 
 ```rust
 use portal2_sdk::Engine;
@@ -213,10 +213,10 @@ if let Some(player_info) = engine.client().get_player_info(local_player_idx) {
 ## 🧠 How it Works Under the Hood
 
 Unlike traditional Source Engine plugins that rely on linking huge `.lib` files and `#include`ing hundreds of C++ headers:
-1. We use Windows APIs (`GetModuleHandle`, `GetProcAddress`) to find the engine's `CreateInterface` export.
+1. We find each module's `CreateInterface` export (`GetProcAddress` on Windows, `dlopen`/`dlsym` with `RTLD_NOLOAD` on Linux).
 2. We grab the base pointer (`this`) for major interfaces like `VEngineClient015` or `VEngineCvar007`.
-3. For functions that aren't easily accessible via static vtable indexes, we use **Memory Pattern Scanning** (`signatures.rs`) to find the exact memory address of the function we want to call.
-4. We cast these addresses to Rust `unsafe extern "thiscall"` function pointers and wrap them in safe methods.
+3. Every method is read from its **absolute vtable slot**, as dumped from the shipped binaries' RTTI and disassembly - including the slots that differ between MSVC and Itanium.
+4. We cast these methods to the platform's member-function ABI (`thiscall` on MSVC, `cdecl` on GCC x86) and wrap them in safe Rust methods.
 
 ## License
 

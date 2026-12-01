@@ -1,6 +1,6 @@
 use std::ffi::{CStr, c_char, c_int};
 
-pub const MAX_PLAYER_NAME_LENGTH: usize = 128;
+pub const MAX_PLAYER_NAME_LENGTH: usize = 32;
 pub const SIGNED_GUID_LEN: usize = 32;
 
 #[repr(C)]
@@ -34,8 +34,25 @@ pub struct PlayerInfo {
     pub custom_files: [u32; 4],
     pub files_downloaded: u8,
 
-    _padding: [u8; 2],
+    _padding: [u8; 3],
 }
+
+// `player_info_s`: 0x8c on i386 SysV, 0x90 on MSVC (8-byte alignment for u64)
+const _: () = {
+    assert!(std::mem::offset_of!(PlayerInfo, xuid) == 0x00);
+    assert!(std::mem::offset_of!(PlayerInfo, name) == 0x08);
+    assert!(std::mem::offset_of!(PlayerInfo, user_id) == 0x28);
+    assert!(std::mem::offset_of!(PlayerInfo, guid) == 0x2c);
+    assert!(std::mem::offset_of!(PlayerInfo, friends_id) == 0x50);
+    assert!(std::mem::offset_of!(PlayerInfo, friends_name) == 0x54);
+    assert!(std::mem::offset_of!(PlayerInfo, fake_player) == 0x74);
+    assert!(std::mem::offset_of!(PlayerInfo, is_hltv) == 0x75);
+    assert!(std::mem::offset_of!(PlayerInfo, custom_files) == 0x78);
+    assert!(std::mem::offset_of!(PlayerInfo, files_downloaded) == 0x88);
+};
+
+#[cfg(target_pointer_width = "32")]
+const _: () = assert!(std::mem::size_of::<PlayerInfo>() == if cfg!(windows) { 0x90 } else { 0x8c });
 
 impl Default for PlayerInfo {
     fn default() -> Self {
