@@ -2,6 +2,31 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.1.0] - 2026-12-10
+
+### Added
+- **Native Linux Support (`portal2-sdk`)**: Full compilation and runtime support for `i686-unknown-linux-gnu` via a cross-platform `platform` module (`dlopen`/`dlsym`), Itanium ABI/vtable handling, and `vfn!`/`vfn_impl!` macros.
+- **Game Profiles (`portal2-sdk::games`)**: Decoupled C++ interface definitions (`define_interface!` / `vcall!`) from per-game factory names and vtable slot tables via `GameProfile`, `games::portal2::PROFILE`, and `Engine::initialize_with`.
+- **Console Logging Listener (`portal2-sdk::logging`)**: Captures engine console output via `tier0`'s logging system (`logging::listen`) on both Windows and Linux.
+- **Custom ConVars, ConCommands & Console Printing (`portal2-sdk`)**:
+  - `ConVarBuilder` / `ConCommandBuilder` (and `register_new` shortcuts) for registering custom variables and commands with Rust callbacks.
+  - `con_print!` / `con_color_print!` macros and `ICvar::console_print` / `console_color_print`.
+  - `utils::get_dll_directory` helper.
+- **Overlay Logger & Runtime Helpers**:
+  - Upgraded `overlay_runtime` logger with in-game console output and toast notification forwarding.
+  - Added `OverlayEvent::SetOverlayFocus` and global `edit_shared_state` helper in `custom_windows`.
+
+### Changed
+- **Dropped Byte-Signature Scanning (`portal2-sdk`)**: All engine interfaces now resolve methods directly from per-platform vtable slots in `games::portal2::PROFILE`; removed `signatures.rs` and `memory.rs`.
+- **Material Inspector**: Added toggling/disabling of individual VMT properties and refined the action bar.
+- **Platform Dependencies**: Scoped the `windows` dependency to Windows targets only in `portal2-sdk`.
+
+### Fixed
+- **Post-Processing Menu**: Preserved active post-processing overrides after map restarts.
+- **Engine ABI & Struct Layouts (`portal2-sdk`)**:
+  - Fixed `PlayerInfo` (`0x90` bytes on Windows / `0x8c` on Linux), `ConVar` (`0x58` bytes, `IConVar` sub-vtable dispatch at `+0x18`), `VPlane` (16 bytes), and `PVSInfoT` (32 bytes); removed invalid `CCommand::source`.
+  - Fixed per-compiler vtable overload ordering (`IVDebugOverlay`, `IServerTools`, `IConVar`), `IServerEntity::get_handle()` reference return, `ConCommandBase::is_command()`, and variadic `ICvar::console_*printf`.
+
 ## [1.0.0] - 2026-05-04 (First Stable Release)
 
 ### Added
