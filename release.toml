@@ -4,19 +4,18 @@
 # Useful for quick installation instructions or general announcements.
 #-----
 release_notes_header = """
-## Welcome to v1.0.0 🚀
+## Portal 2 Rust Overlay
 
-This release marks a significant milestone: the transition from a development framework to a **complete modding plugin**. 
+In-game modding plugin and `egui` framework for Portal 2, bundled with ready-to-use tools for map makers, modders, and developers.
 
-### 🌟 New Built-in Tools
-- **Material Inspector:** Live VMT editing and instant in-game previewing.
-- **Post-Processing Suite:** Full control over LUTs, Motion Blur, and Bloom.
-- **Better Fog GUI:** Grab settings from `env_fog_controller` and tune your map's atmosphere on the fly.
-- **Advanced Debug Menu:** Quick access to `mat_` and `r_` debug convars and crosshair entity inspection.
-- **Improved Stability:** Fixed common engine crashes and input capturing issues.
+### Built-in Tools
+- **Material Inspector:** Live `.vmt` editing and instant in-game previewing.
+- **Post-Processing Suite:** Control over Color Correction LUTs, Motion Blur, and Bloom/Autoexposure.
+- **Better Fog GUI:** Sync settings from `env_fog_controller` and tune fog parameters on the fly.
+- **Engine Debug Menu:** Quick toggles for `mat_`/`r_` debug convars and crosshair entity inspection.
 
-### 📥 Quick Install
-Follow the setup instructions in the [README.md](https://github.com/LaVashikk/portal2-rust-overlay#-quick-install--test).
+See the [README.md](https://github.com/LaVashikk/portal2-rust-overlay#-quick-install--test) for full setup and development instructions.
+> **Note:** Portal 2: Community Edition (P2:CE) is not supported - see [P2CE_SUPPORT.md](https://github.com/LaVashikk/portal2-rust-overlay/blob/main/P2CE_SUPPORT.md).
 """
 
 [[targets]]

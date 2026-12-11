@@ -24,7 +24,7 @@ Add to `Cargo.toml`:
 
 ```toml
 [dependencies]
-portal2-sdk = "1.1.0"
+portal2-sdk = "2"
 ```
 
 Set a 32-bit target in `.cargo/config.toml`:
