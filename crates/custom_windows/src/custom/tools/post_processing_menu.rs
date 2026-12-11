@@ -199,7 +199,15 @@ impl PostProcessingMenu {
 
                     // Mouse Wheel Scrolling logic
                     if combo_response.hovered() && !filtered_indices.is_empty() {
-                        let scroll_y = ui.input(|i| i.raw_scroll_delta.y);
+                        let scroll_y: f32 = ui.input(|i| {
+                            i.events
+                                .iter()
+                                .filter_map(|e| match e {
+                                    egui::Event::MouseWheel { delta, .. } => Some(delta.y),
+                                    _ => None,
+                                })
+                                .sum()
+                        });
 
                         if scroll_y.abs() > 0.0 {
                             let current_filtered_pos = filtered_indices
@@ -222,7 +230,6 @@ impl PostProcessingMenu {
 
                             // Consume the scroll event
                             ui.input_mut(|i| {
-                                i.raw_scroll_delta = egui::Vec2::ZERO;
                                 i.smooth_scroll_delta = egui::Vec2::ZERO;
                             });
                         }

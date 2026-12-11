@@ -394,19 +394,19 @@ impl Window for MaterialInspector {
             .default_width(550.0)
             .default_height(600.0)
             .show(ctx, |ui| {
-                egui::TopBottomPanel::top("mat_inspector_toolbar").show_inside(ui, |ui| {
+                egui::Panel::top("mat_inspector_toolbar").show(ui, |ui| {
                     ui.add_space(6.0);
                     self.draw_toolbar(ui, engine);
                     ui.add_space(6.0);
                 });
 
-                egui::TopBottomPanel::bottom("mat_inspector_footer").show_inside(ui, |ui| {
+                egui::Panel::bottom("mat_inspector_footer").show(ui, |ui| {
                     ui.add_space(6.0);
                     self.draw_footer(ui, engine);
                     ui.add_space(6.0);
                 });
 
-                egui::CentralPanel::default().show_inside(ui, |ui| {
+                egui::CentralPanel::default().show(ui, |ui| {
                     if let Some(err) = &self.error_message {
                         ui.colored_label(Color32::RED, format!("⚠ Error: {}", err));
                         ui.separator();

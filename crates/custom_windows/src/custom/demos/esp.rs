@@ -65,7 +65,7 @@ impl Esp {
         }
 
         let painter = ctx.debug_painter();
-        let screen_rect = ctx.screen_rect();
+        let screen_rect = ctx.content_rect();
         let screen_center_bottom = screen_rect.center_bottom();
 
         let ents = engine.entities();

@@ -18,7 +18,7 @@ impl Window for TopPanel {
     }
 
     fn draw(&mut self, ctx: &Context, _shared_state: &mut SharedState, _engine: &Engine) {
-        let screen_rect = ctx.screen_rect();
+        let screen_rect = ctx.content_rect();
         let painter = ctx.debug_painter();
 
         // Useful for user info
@@ -52,80 +52,82 @@ impl Window for TopPanel {
             "IVDebugOverlay Tester",
         ];
 
-        egui::TopBottomPanel::top("overlay_top_panel").show(ctx, |ui| {
-            egui::menu::bar(ui, |ui| {
-                ui.heading("P2 SDK");
-                ui.separator();
+        ctx.root_ui(|ui| {
+            egui::Panel::top("overlay_top_panel").show(ui, |ui| {
+                egui::MenuBar::new().ui(ui, |ui| {
+                    ui.heading("P2 SDK");
+                    ui.separator();
 
-                // Render debug windows in a dropdown menu
-                ui.menu_button("⚙ Framework Debug", |ui| {
-                    if let Some(windows) = crate::REGISTED_WINDOWS.get() {
-                        for &win_name in windows {
-                            if debug_windows.contains(&win_name) {
-                                let mut is_open = ctx.data(|d| d.get_temp(egui::Id::new(win_name)).unwrap_or(false));
+                    // Render debug windows in a dropdown menu
+                    ui.menu_button("⚙ Framework Debug", |ui| {
+                        if let Some(windows) = crate::REGISTED_WINDOWS.get() {
+                            for &win_name in windows {
+                                if debug_windows.contains(&win_name) {
+                                    let mut is_open = ctx.data(|d| d.get_temp(egui::Id::unique(win_name)).unwrap_or(false));
 
-                                // Checkboxes look better in a dropdown menu
-                                if ui.checkbox(&mut is_open, win_name).clicked() {
-                                    push_event(OverlayEvent::SetWindowState(win_name, is_open));
+                                    // Checkboxes look better in a dropdown menu
+                                    if ui.checkbox(&mut is_open, win_name).clicked() {
+                                        push_event(OverlayEvent::SetWindowState(win_name, is_open));
+                                    }
                                 }
                             }
                         }
-                    }
-                });
-
-                ui.separator();
-
-                // Render OTHER windows as tabs
-                egui::ScrollArea::horizontal().id_salt("top_panel_tabs").show(ui, |ui| {
-                    if let Some(windows) = crate::REGISTED_WINDOWS.get() {
-                        for &win_name in windows {
-                            // Skip framework UI and debug windows
-                            if win_name == self.name() || debug_windows.contains(&win_name) {
-                                continue;
-                            }
-
-                            let is_open = ctx.data(|d| d.get_temp(egui::Id::new(win_name)).unwrap_or(false));
-
-                            if ui.selectable_label(is_open, win_name).clicked() {
-                                push_event(OverlayEvent::SetWindowState(win_name, !is_open));
-                            }
-                        }
-                    }
-                });
-
-                ui.separator();
-
-                if ui.button("👁").on_hover_text("Open All").clicked() {
-                    push_event(OverlayEvent::OpenAllWindows);
-                }
-                if ui.button("Ø").on_hover_text("Close All").clicked() {
-                    push_event(OverlayEvent::CloseAllWindows);
-                }
-
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.button("❌").on_hover_text("Close Overlay (F3)").clicked() {
-                        push_event(OverlayEvent::ToggleOverlay);
-                    }
+                    });
 
                     ui.separator();
 
-                    let mut debug_egui = ctx.data(|d| d.get_temp::<bool>(egui::Id::new("debug_egui")).unwrap_or(false));
-                    if ui.toggle_value(&mut debug_egui, "🛠").on_hover_text("Toggle Egui Inspector").clicked() {
-                        ctx.data_mut(|d| d.insert_temp(egui::Id::new("debug_egui"), debug_egui));
+                    // Render OTHER windows as tabs
+                    egui::ScrollArea::horizontal().id_salt("top_panel_tabs").show(ui, |ui| {
+                        if let Some(windows) = crate::REGISTED_WINDOWS.get() {
+                            for &win_name in windows {
+                                // Skip framework UI and debug windows
+                                if win_name == self.name() || debug_windows.contains(&win_name) {
+                                    continue;
+                                }
+
+                                let is_open = ctx.data(|d| d.get_temp(egui::Id::unique(win_name)).unwrap_or(false));
+
+                                if ui.selectable_label(is_open, win_name).clicked() {
+                                    push_event(OverlayEvent::SetWindowState(win_name, !is_open));
+                                }
+                            }
+                        }
+                    });
+
+                    ui.separator();
+
+                    if ui.button("👁").on_hover_text("Open All").clicked() {
+                        push_event(OverlayEvent::OpenAllWindows);
+                    }
+                    if ui.button("Ø").on_hover_text("Close All").clicked() {
+                        push_event(OverlayEvent::CloseAllWindows);
                     }
 
-                    #[cfg(debug_assertions)]
-                    {
-                        let mut debug_on_hover = ctx.debug_on_hover();
-                        if ui.toggle_value(&mut debug_on_hover, "📏").on_hover_text("Toggle Layout Debugger").clicked() {
-                            ctx.set_debug_on_hover(debug_on_hover);
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui.button("❌").on_hover_text("Close Overlay (F3)").clicked() {
+                            push_event(OverlayEvent::ToggleOverlay);
                         }
-                    }
+
+                        ui.separator();
+
+                        let mut debug_egui = ctx.data(|d| d.get_temp::<bool>(egui::Id::unique("debug_egui")).unwrap_or(false));
+                        if ui.toggle_value(&mut debug_egui, "🛠").on_hover_text("Toggle Egui Inspector").clicked() {
+                            ctx.data_mut(|d| d.insert_temp(egui::Id::unique("debug_egui"), debug_egui));
+                        }
+
+                        #[cfg(debug_assertions)]
+                        {
+                            let mut debug_on_hover = ctx.debug_on_hover();
+                            if ui.toggle_value(&mut debug_on_hover, "📏").on_hover_text("Toggle Layout Debugger").clicked() {
+                                ctx.set_debug_on_hover(debug_on_hover);
+                            }
+                        }
+                    });
                 });
             });
         });
 
-        let debug_egui = ctx.data(|d| d.get_temp::<bool>(egui::Id::new("debug_egui")).unwrap_or(false));
+        let debug_egui = ctx.data(|d| d.get_temp::<bool>(egui::Id::unique("debug_egui")).unwrap_or(false));
         if debug_egui {
             egui::Window::new("Egui Inspection").show(ctx, |ui| {
                 ctx.inspection_ui(ui);

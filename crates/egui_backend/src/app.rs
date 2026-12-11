@@ -94,8 +94,8 @@ impl<T: Send> EguiDx9<T> {
             }
         }
 
-        let output = self.ctx.run(input, |ctx| {
-            // safe. present will never run in parallel.
+        let output = self.ctx.run_pass(input, |ctx| {
+            // safe. present will never run in parallel
             (self.ui_fn)(ctx, &mut self.ui_state)
         });
 

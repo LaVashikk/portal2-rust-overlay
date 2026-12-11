@@ -38,26 +38,28 @@ impl TextureManager {
 
 impl TextureManager {
     pub fn process_set_deltas(&mut self, dev: &IDirect3DDevice9, delta: &TexturesDelta) {
-        delta.set.iter().for_each(|(tid, delta)| {
-            // check if this texture already exists
-            if self.textures.get(tid).is_some() {
-                if delta.is_whole() {
-                    // update the entire texture
-                    self.update_texture_whole(dev, tid, &delta.image);
+        for (tid, deltas) in &delta.set {
+            for delta in deltas {
+                // check if this texture already exists
+                if self.textures.contains_key(tid) {
+                    if delta.is_whole() {
+                        // update the entire texture
+                        self.update_texture_whole(dev, tid, &delta.image);
+                    } else {
+                        // update part of the texture
+                        self.update_texture_area(
+                            dev,
+                            tid,
+                            &delta.image,
+                            expect!(delta.pos, "unable to extract delta position"),
+                        );
+                    }
                 } else {
-                    // update part of the texture
-                    self.update_texture_area(
-                        dev,
-                        tid,
-                        &delta.image,
-                        expect!(delta.pos, "unable to extract delta position"),
-                    );
+                    // create new texture
+                    self.create_new_texture(dev, tid, &delta.image);
                 }
-            } else {
-                // create new texture
-                self.create_new_texture(dev, tid, &delta.image)
             }
-        });
+        }
     }
 
     pub fn process_free_deltas(&mut self, delta: &TexturesDelta) {
@@ -102,7 +104,7 @@ impl TextureManager {
         img_data: &ImageData,
     ) {
         let pixels = pixels_from_imagedata(img_data);
-        let size = img_data.size();
+        let size = img_data.resolution();
 
         let handle = new_texture_from_buffer(dev, &pixels, size);
 
@@ -172,7 +174,7 @@ impl TextureManager {
         img_data: &ImageData,
     ) {
         let texture = expect!(self.textures.get_mut(tid), "unable to get texture");
-        let size = img_data.size();
+        let size = img_data.resolution();
 
         let pixels = pixels_from_imagedata(img_data);
 
@@ -226,20 +228,8 @@ impl TextureManager {
 
 fn pixels_from_imagedata(img_data: &ImageData) -> Vec<TextureColor> {
     match img_data {
-        ImageData::Font(f) => f
-            .srgba_pixels(None)
-            .map(|c| {
-                let cols = c.to_array();
-                TextureColor {
-                    r: cols[0],
-                    g: cols[1],
-                    b: cols[2],
-                    a: cols[3],
-                }
-            })
-            .collect(),
         ImageData::Color(x) => x
-            .pixels
+            .pixels()
             .iter()
             .map(|c| {
                 let cols = c.to_array();

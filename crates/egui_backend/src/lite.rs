@@ -81,7 +81,7 @@ impl EguiDx9Lite {
             }
         }
 
-        let output = self.ctx.run(input, |ctx| {
+        let output = self.ctx.run_pass(input, |ctx| {
             draw(ctx);
         });
 

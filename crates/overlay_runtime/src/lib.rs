@@ -146,19 +146,19 @@ impl UiManager {
         // Apply zoom factor to text styles
         use custom_windows::BASE_TEXT_SCALE;
         let zoom = ctx.zoom_factor();
-        let mut style = (*ctx.style()).clone();
-        style.text_styles = [
-            (egui::TextStyle::Heading, egui::FontId::new(18.0 * BASE_TEXT_SCALE * zoom, egui::FontFamily::Proportional)),
-            (egui::TextStyle::Body, egui::FontId::new(12.5 * BASE_TEXT_SCALE * zoom, egui::FontFamily::Proportional)),
-            (egui::TextStyle::Monospace, egui::FontId::new(12.0 * BASE_TEXT_SCALE * zoom, egui::FontFamily::Proportional)),
-            (egui::TextStyle::Button, egui::FontId::new(12.5 * BASE_TEXT_SCALE * zoom, egui::FontFamily::Proportional)),
-            (egui::TextStyle::Small, egui::FontId::new(9.0 * BASE_TEXT_SCALE * zoom, egui::FontFamily::Proportional)),
-        ].into();
-        ctx.set_style(style);
+        ctx.global_style_mut(|style| {
+            style.text_styles = [
+                (egui::TextStyle::Heading, egui::FontId::new(18.0 * BASE_TEXT_SCALE * zoom, egui::FontFamily::Proportional)),
+                (egui::TextStyle::Body, egui::FontId::new(12.5 * BASE_TEXT_SCALE * zoom, egui::FontFamily::Proportional)),
+                (egui::TextStyle::Monospace, egui::FontId::new(12.0 * BASE_TEXT_SCALE * zoom, egui::FontFamily::Proportional)),
+                (egui::TextStyle::Button, egui::FontId::new(12.5 * BASE_TEXT_SCALE * zoom, egui::FontFamily::Proportional)),
+                (egui::TextStyle::Small, egui::FontId::new(9.0 * BASE_TEXT_SCALE * zoom, egui::FontFamily::Proportional)),
+            ].into();
+        });
 
         // Draw Windows
         for window in self.windows.iter_mut() {
-            ctx.data_mut(|d| d.insert_temp(egui::Id::new(window.name()), window.is_open()));
+            ctx.data_mut(|d| d.insert_temp(egui::Id::unique(window.name()), window.is_open()));
 
             if window.is_open() && window.is_should_render(&self.shared_state, &self.engine_instance) {
                 window.draw(ctx, &mut self.shared_state, &self.engine_instance);
@@ -170,8 +170,8 @@ impl UiManager {
             toasts.show(ctx);
         }
 
-        self.egui_wants_keyboard = ctx.wants_keyboard_input();
-        self.egui_wants_pointer = ctx.wants_pointer_input();
+        self.egui_wants_keyboard = ctx.egui_wants_keyboard_input();
+        self.egui_wants_pointer = ctx.egui_wants_pointer_input();
     }
 
     /// Raw input routing. Returns true to pass input to the game, false to consume.

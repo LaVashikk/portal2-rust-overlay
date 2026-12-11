@@ -23,14 +23,14 @@ default-members = ["crates/injector_d3d9_proxy"]
 [workspace.package]
 publish = false
 edition = "2024"
-version = "1.0.0"
+version = "1.1.0"
 
 [workspace.lints.rust] # For exploratory dev only.
 unused = { level = "allow", priority = -1 }
 dead_code = { level = "allow", priority = -1 }
 
 [workspace.dependencies]
-egui = "0.31.1"
+egui = { version = "0.38", features = ["monochrome_emoji_fonts"] }
 log = "0.4"
 anyhow = "1.0"
 egui_backend = { path = "crates/egui_backend" }

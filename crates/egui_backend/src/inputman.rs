@@ -1,7 +1,8 @@
 #![allow(dead_code)]
 use clipboard::{windows_clipboard::WindowsClipboardContext, ClipboardProvider};
 use egui::{
-    Event, Key, Modifiers, MouseWheelUnit, PointerButton, Pos2, RawInput, Rect, Theme, Vec2,
+    Event, Key, Modifiers, MouseWheelSource, MouseWheelUnit, PointerButton, Pos2, RawInput, Rect,
+    Theme, TouchPhase, Vec2,
 };
 use windows::{
     Wdk::System::SystemInformation::NtQuerySystemTime,
@@ -203,6 +204,8 @@ impl InputManager {
                     self.events.push(Event::MouseWheel {
                         unit: MouseWheelUnit::Point,
                         delta: Vec2::new(0., delta),
+                        phase: TouchPhase::Move,
+                        source: MouseWheelSource::Unknown,
                         modifiers: get_mouse_modifiers(wparam),
                     });
                     InputResult::Scroll
@@ -221,6 +224,8 @@ impl InputManager {
                     self.events.push(Event::MouseWheel {
                         unit: MouseWheelUnit::Point,
                         delta: Vec2::new(delta, 0.),
+                        phase: TouchPhase::Move,
+                        source: MouseWheelSource::Unknown,
                         modifiers: get_mouse_modifiers(wparam),
                     });
                     InputResult::Scroll
@@ -228,7 +233,7 @@ impl InputManager {
             }
             msg @ (WM_KEYDOWN | WM_SYSKEYDOWN) => {
                 let modifiers = get_key_modifiers(msg);
-                self.modifiers = Some(modifiers);
+                self.set_modifiers(modifiers);
 
                 if let Some(key) = get_key(wparam) {
                     if key == Key::V && modifiers.ctrl {
@@ -257,7 +262,7 @@ impl InputManager {
             }
             msg @ (WM_KEYUP | WM_SYSKEYUP) => {
                 let modifiers = get_key_modifiers(msg);
-                self.modifiers = Some(modifiers);
+                self.set_modifiers(modifiers);
 
                 if let Some(key) = get_key(wparam) {
                     self.events.push(Event::Key {
@@ -274,15 +279,24 @@ impl InputManager {
         }
     }
 
+    fn set_modifiers(&mut self, new: Modifiers) {
+        if self.modifiers != Some(new) {
+            self.modifiers = Some(new);
+            self.events.push(Event::ModifiersChanged(new));
+        }
+    }
+
     fn alter_modifiers(&mut self, new: Modifiers) {
-        if let Some(old) = self.modifiers.as_mut() {
-            *old = new;
+        if let Some(old) = self.modifiers {
+            if old != new {
+                self.modifiers = Some(new);
+                self.events.push(Event::ModifiersChanged(new));
+            }
         }
     }
 
     pub fn collect_input(&mut self) -> RawInput {
         RawInput {
-            modifiers: self.modifiers.unwrap_or_default(),
             events: self.events.drain(..).collect::<Vec<Event>>(),
             screen_rect: Some(self.get_screen_rect()),
             time: Some(Self::get_system_time()),
